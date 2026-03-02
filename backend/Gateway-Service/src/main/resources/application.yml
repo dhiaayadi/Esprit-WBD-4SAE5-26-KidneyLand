@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway-service
+  config:
+    # On lui indique o\u00F9 est le Config Server
+    import: optional:configserver:http://localhost:8888
+  cloud:
+    gateway:
+      routes:
+        # ----------------------------------------------------
+        # ROUTE 1 : Vers ton microservice Hospitalization
+        # ----------------------------------------------------
+        - id: route-hospitalization
+          # CORRECTION ICI : Le nom exact affich\u00E9 dans ton tableau de bord Eureka
+          uri: lb://HOSPITALIZATION-SERVICE
+          predicates:
+            # Toutes les requ\u00EAtes qui commencent par /hospitalization iront vers ce service
+            - Path=/hospitalizations/** # CORRECTION ICI : "eureka" doit \u00EAtre \u00E0 la racine, tout \u00E0 gauche !
+eureka:
+  client:
+    serviceUrl:
+      # On lui indique o\u00F9 est l'annuaire Eureka
+      defaultZone: http://localhost:8761/eureka/
