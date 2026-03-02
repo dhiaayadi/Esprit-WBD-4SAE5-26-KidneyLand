@@ -1,0 +1,38 @@
+pipeline {
+    agent any
+    tools {
+        maven 'Maven3'
+        jdk 'Java17'
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Build & Unit Tests') {
+            steps {
+                // Compile le code et lance les tests (le rapport JaCoCo sera généré ici)
+                sh 'mvn clean test'
+            }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                // Envoie le code et la couverture à SonarQube
+                withSonarQubeEnv('SonarQubeServer') {
+                    sh 'mvn sonar:sonar'
+                }
+            }
+        }
+        stage('Docker Build & Push') {
+            steps {
+                // Crée l'image Docker du service et l'envoie sur le Docker Hub
+                sh 'docker build -t dhiaayadi/patient-service:latest .'
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
+                    sh "echo \$PASS | docker login -u \$USER --password-stdin"
+                    sh 'docker push dhiaayadi/patient-service:latest'
+                }
+            }
+        }
+    }
+}
