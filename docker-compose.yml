@@ -1,0 +1,81 @@
+services:
+  config-service:
+    build: ./Config-Service
+    container_name: config-service
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_PROFILES_ACTIVE=native
+    restart: unless-stopped
+
+  discovery-service:
+    build: ./Discovery-Service
+    container_name: discovery-service
+    depends_on:
+      - config-service
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
+      - SPRING_PROFILES_ACTIVE=docker
+    restart: unless-stopped
+
+  gateway-service:
+    build: ./Gateway-Service
+    container_name: gateway-service
+    depends_on:
+      - config-service
+      - discovery-service
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
+      # Override Eureka URL from config-repo (was localhost)
+      - eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka
+      - SPRING_PROFILES_ACTIVE=docker
+    restart: unless-stopped
+
+  collaboration-service-1:
+    build: ./Collaboration-Service
+    container_name: collaboration-service-1
+    depends_on:
+      - config-service
+      - discovery-service
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
+      - eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka
+      - SERVER_PORT=8085
+      - SPRING_PROFILES_ACTIVE=docker
+    restart: unless-stopped
+
+  collaboration-service-2:
+    build: ./Collaboration-Service
+    container_name: collaboration-service-2
+    depends_on:
+      - config-service
+      - discovery-service
+    ports:
+      - "8086:8085"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
+      - eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka
+      - SERVER_PORT=8086
+      - SPRING_PROFILES_ACTIVE=docker
+    restart: unless-stopped
+
+  collaboration-service-3:
+    build: ./Collaboration-Service
+    container_name: collaboration-service-3
+    depends_on:
+      - config-service
+      - discovery-service
+    ports:
+      - "8087:8085"
+    environment:
+      - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
+      - eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka
+      - SERVER_PORT=8087
+      - SPRING_PROFILES_ACTIVE=docker
+    restart: unless-stopped
