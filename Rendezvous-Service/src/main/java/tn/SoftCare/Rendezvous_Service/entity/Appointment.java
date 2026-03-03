@@ -2,33 +2,85 @@ package tn.SoftCare.Rendezvous_Service.entity;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Data @NoArgsConstructor @AllArgsConstructor
+@Table(name = "appointments")
 public class Appointment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm")
-    private LocalDateTime appointmentDateTime;
-    private String cin;
-    private String phoneNumber;
-    private LocalDate birthDate;
+    private LocalDateTime dateRendezVous;
 
-    private String patientName;
+    private String nomPatient;
+    private String contact;
+    private String type;
+    private String statut;
 
-    @Enumerated(EnumType.STRING)
-    private AppointmentStatus status;
-    @Enumerated(EnumType.STRING)
-    private Gender gender;
-    @ManyToOne
-    @JoinColumn(name = "appointment_type_id")
-    private AppointmentType appointmentType;
+    // --- Constructeur Vide (Obligatoire pour JPA) ---
+    public Appointment() {
+    }
+
+    // --- Constructeur avec tout (Pratique) ---
+    public Appointment(Long id, LocalDateTime dateRendezVous, String nomPatient, String contact, String type, String statut) {
+        this.id = id;
+        this.dateRendezVous = dateRendezVous;
+        this.nomPatient = nomPatient;
+        this.contact = contact;
+        this.type = type;
+        this.statut = statut;
+    }
+
+    // --- GETTERS (Pour lire les valeurs) ---
+    public Long getId() {
+        return id;
+    }
+
+    public LocalDateTime getDateRendezVous() {
+        return dateRendezVous;
+    }
+
+    public String getNomPatient() {
+        return nomPatient;
+    }
+
+    public String getContact() {
+        return contact;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public String getStatut() {
+        return statut;
+    }
+
+    // --- SETTERS (Pour modifier les valeurs) ---
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public void setDateRendezVous(LocalDateTime dateRendezVous) {
+        this.dateRendezVous = dateRendezVous;
+    }
+
+    public void setNomPatient(String nomPatient) {
+        this.nomPatient = nomPatient;
+    }
+
+    public void setContact(String contact) {
+        this.contact = contact;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public void setStatut(String statut) {
+        this.statut = statut;
+    }
 }

@@ -1,17 +1,18 @@
 package tn.SoftCare.Rendezvous_Service.service;
 
 import tn.SoftCare.Rendezvous_Service.entity.Appointment;
-
-import java.awt.print.Pageable;
 import java.util.List;
-import java.util.Optional;
-
 
 public interface AppointmentService {
-    Appointment createAppointment(Appointment appointment);
+
+    // CRUD de base
+    Appointment addAppointment(Appointment appointment);
     List<Appointment> getAllAppointments();
-    Optional<Appointment> getAppointmentById(Long id);
-    Appointment updateAppointment(Long id, Appointment appointmentDetails);
+    Appointment getAppointmentById(Long id);
+    Appointment updateAppointment(Long id, Appointment appointment);
     void deleteAppointment(Long id);
-    Page<Appointment> getAppointmentsPaged(String search, Pageable pageable);
+
+    // Fonctionnalités Avancées (Recherche)
+    List<Appointment> getAppointmentsByPatient(String nomPatient);
+    List<Appointment> getAppointmentsByStatut(String statut);
 }

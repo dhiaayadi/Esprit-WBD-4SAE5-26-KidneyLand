@@ -4,13 +4,16 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import tn.SoftCare.Rendezvous_Service.entity.Appointment;
 
-import java.awt.print.Pageable;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Repository
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
-    Page<Appointment> findByPatientNameContainingIgnoreCaseOrCinContainingIgnoreCase(
-            String patientName,
-            String cin,
-            Pageable pageable
-    );
+
+
+    List<Appointment> findByNomPatient(String nomPatient);
+
+    List<Appointment> findByStatut(String statut);
+
+    boolean existsByDateRendezVous(LocalDateTime dateRendezVous);
 }
