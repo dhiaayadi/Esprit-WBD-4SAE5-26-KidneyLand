@@ -1,0 +1,13 @@
+<li class="submenu">
+    <a href="javascript:void(0);" (click)="toggleDashboard()" [class.sub-drop]="isDashboardOpen">
+        <i class="fas fa-columns"></i> 
+        <span> Dashboard </span> 
+        <span class="menu-arrow"></span>
+    </a>
+    
+    <ul [style.display]="isDashboardOpen ? 'block' : 'none'">
+        <li>
+            <a routerLink="/patient-dashboard">Patient Dashboard</a>
+        </li>
+        </ul>
+</li>

@@ -1,0 +1,189 @@
+<div class="content container-fluid">
+
+    <div class="page-header">
+        <div class="row align-items-center">
+            <div class="col-sm-12">
+                <ul class="breadcrumb">
+                    <li class="breadcrumb-item"><a routerLink="/patient-list">Patients</a></li>
+                    <li class="breadcrumb-item active">Statistiques Globales & Analytique</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div *ngIf="isLoading" class="text-center p-5 mt-5">
+        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+        <h4 class="mt-4 text-muted">Analyse de la base de données en cours...</h4>
+        <p class="text-muted">Génération des indicateurs clés de performance.</p>
+    </div>
+
+    <div *ngIf="!isLoading">
+
+        <div class="row mb-4">
+            <div class="col-xl-3 col-sm-6 col-12 d-flex">
+                <div class="card w-100 shadow-sm border-0 border-start border-primary border-4">
+                    <div class="card-body">
+                        <h6 class="text-muted fw-bold mb-2">Total File Active</h6>
+                        <h2 class="text-dark mb-0">{{ kpi.total }} <small class="fs-6 text-muted">patients</small></h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6 col-12 d-flex">
+                <div class="card w-100 shadow-sm border-0 border-start border-danger border-4">
+                    <div class="card-body">
+                        <h6 class="text-muted fw-bold mb-2">Urgences Critiques</h6>
+                        <h2 class="text-danger mb-0">{{ kpi.urgences }} <small class="fs-6 text-muted">({{ getPourcentage(kpi.urgences) }}%)</small></h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6 col-12 d-flex">
+                <div class="card w-100 shadow-sm border-0 border-start border-success border-4">
+                    <div class="card-body">
+                        <h6 class="text-muted fw-bold mb-2">Patients Stables</h6>
+                        <h2 class="text-success mb-0">{{ kpi.stables }} <small class="fs-6 text-muted">({{ getPourcentage(kpi.stables) }}%)</small></h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-sm-6 col-12 d-flex">
+                <div class="card w-100 shadow-sm border-0 border-start border-info border-4">
+                    <div class="card-body">
+                        <h6 class="text-muted fw-bold mb-2">Moyenne d'Âge</h6>
+                        <h2 class="text-info mb-0">{{ kpi.ageMoyen }} <small class="fs-6 text-muted">ans</small></h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-xl-6 d-flex">
+                <div class="card w-100 shadow-sm">
+                    <div class="card-header bg-white border-bottom">
+                        <h5 class="card-title mb-0"><i class="feather-pie-chart text-primary me-2"></i> État de Santé (Classification IMC)</h5>
+                    </div>
+                    <div class="card-body">
+                        
+                        <div class="mb-4 mt-2">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-bold">Poids Normal</span>
+                                <span class="text-muted">{{ classificationIMC.normal }} patient(s) ({{ getPourcentage(classificationIMC.normal) }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar bg-success" [style.width.%]="getPourcentage(classificationIMC.normal)"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-bold">Surpoids</span>
+                                <span class="text-muted">{{ classificationIMC.surpoids }} patient(s) ({{ getPourcentage(classificationIMC.surpoids) }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar bg-warning" [style.width.%]="getPourcentage(classificationIMC.surpoids)"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-bold text-danger">Obésité (Risque accru)</span>
+                                <span class="text-muted">{{ classificationIMC.obesite }} patient(s) ({{ getPourcentage(classificationIMC.obesite) }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar bg-danger" [style.width.%]="getPourcentage(classificationIMC.obesite)"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-bold text-info">Maigreur / Dénutrition</span>
+                                <span class="text-muted">{{ classificationIMC.maigreur }} patient(s) ({{ getPourcentage(classificationIMC.maigreur) }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;">
+                                <div class="progress-bar bg-info" [style.width.%]="getPourcentage(classificationIMC.maigreur)"></div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-6 d-flex">
+                <div class="card w-100 shadow-sm">
+                    <div class="card-header bg-white border-bottom">
+                        <h5 class="card-title mb-0"><i class="feather-users text-primary me-2"></i> Démographie par Tranche d'Âge</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center mt-3">
+                            <div class="col-6 col-md-3 mb-4">
+                                <div class="p-3 border rounded bg-light shadow-sm">
+                                    <h3 class="text-primary mb-1">{{ demographieAge.mineurs }}</h3>
+                                    <p class="text-muted mb-0 fs-6">Mineurs<br><small>(< 18 ans)</small></p>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3 mb-4">
+                                <div class="p-3 border rounded bg-light shadow-sm">
+                                    <h3 class="text-success mb-1">{{ demographieAge.jeunes }}</h3>
+                                    <p class="text-muted mb-0 fs-6">Jeunes<br><small>(18-35 ans)</small></p>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3 mb-4">
+                                <div class="p-3 border rounded bg-light shadow-sm">
+                                    <h3 class="text-warning mb-1">{{ demographieAge.adultes }}</h3>
+                                    <p class="text-muted mb-0 fs-6">Adultes<br><small>(36-60 ans)</small></p>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3 mb-4">
+                                <div class="p-3 border rounded bg-light shadow-sm">
+                                    <h3 class="text-danger mb-1">{{ demographieAge.seniors }}</h3>
+                                    <p class="text-muted mb-0 fs-6">Seniors<br><small>(> 60 ans)</small></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-primary mt-2 mb-0 border-0 bg-primary-light">
+                            <i class="feather-info me-2"></i> Cette répartition permet de mieux cibler les campagnes de prévention adaptées à chaque tranche d'âge de la clinique.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-2" *ngIf="patientsUrgentsList.length > 0">
+            <div class="col-12">
+                <div class="card shadow-sm border-0 border-top border-danger border-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="card-title text-danger mb-0"><i class="feather-alert-triangle me-2"></i> File Active : Interventions Prioritaires Requises</h5>
+                        <span class="badge bg-danger fs-6">{{ patientsUrgentsList.length }} Patient(s) Critique(s)</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-center mb-0 text-center">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Patient</th>
+                                        <th>CIN</th>
+                                        <th>Température</th>
+                                        <th>Pouls</th>
+                                        <th>Action Rapide</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let u of patientsUrgentsList">
+                                        <td class="fw-bold text-start ps-4">{{ u.nom }} {{ u.prenom }}</td>
+                                        <td>{{ u.cin }}</td>
+                                        <td class="text-warning fw-bold">{{ u.healthStats?.temperature }} °C</td>
+                                        <td class="text-danger fw-bold">{{ u.healthStats?.heartRate }} bpm</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" routerLink="/patient-dashboard/{{u.id}}">
+                                                <i class="feather-eye me-1"></i> Traiter le dossier
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>

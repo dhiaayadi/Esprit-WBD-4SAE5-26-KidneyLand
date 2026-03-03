@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    # IMPORTANT: kidney_mysql remplace localhost pour Docker
+    url: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    # Forcer le dialecte pour éviter l'erreur "Unable to determine Dialect"
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  rabbitmq:
+    # Nom du conteneur RabbitMQ défini dans docker-compose
+    host: kidney_rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+
+eureka:
+  client:
+    serviceUrl:
+      # URL Eureka pour l'enregistrement à l'intérieur de Docker
+      defaultZone: http://kidney_eureka:8761/eureka/
+  instance:
+    # Utiliser le nom d'hôte Docker pour l'enregistrement
+    prefer-ip-address: true

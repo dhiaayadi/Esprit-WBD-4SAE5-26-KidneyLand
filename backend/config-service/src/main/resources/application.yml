@@ -1,0 +1,20 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # On indique au serveur de lire les fichiers dans le dossier "configurations"
+          search-locations: classpath:/configurations
+
+eureka:
+  client:
+    # Pour l'instant, on lui dit de ne pas chercher Eureka tant qu'il n'est pas lancé
+    register-with-eureka: false
+    fetch-registry: false

@@ -1,81 +1,44 @@
 package tn.SoftCare.Patient_Service.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import tn.SoftCare.Patient_Service.entity.DossierHistory;
-import tn.SoftCare.Patient_Service.entity.DossierMedical;
+import tn.SoftCare.Patient_Service.entity.Patient;
 import tn.SoftCare.Patient_Service.service.PatientService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/patients")
-@CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class PatientController {
 
-    @Autowired
-    private PatientService service;
+    private final PatientService patientService;
 
-    // ==========================================
-    // --- CRUD DE BASE ---
-    // ==========================================
-
-    @PostMapping("/creer")
-    public DossierMedical creer(@RequestBody DossierMedical dossier) {
-        return service.creerDossier(dossier);
+    @PostMapping
+    public ResponseEntity<Patient> createPatient(@RequestBody Patient patient) {
+        return new ResponseEntity<>(patientService.createPatient(patient), HttpStatus.CREATED);
     }
 
-    @GetMapping("/all")
-    public List<DossierMedical> getAll() {
-        return service.getAllPatients();
+    @GetMapping
+    public ResponseEntity<List<Patient>> getAllPatients() {
+        return ResponseEntity.ok(patientService.getAllPatients());
     }
 
     @GetMapping("/{id}")
-    public DossierMedical getById(@PathVariable String id) {
-        return service.getPatientById(id);
+    public ResponseEntity<Patient> getPatientById(@PathVariable Long id) {
+        return ResponseEntity.ok(patientService.getPatientById(id));
     }
 
-    @PutMapping("/modifier/{id}")
-    public DossierMedical modifier(@PathVariable String id, @RequestBody DossierMedical dossier) {
-        return service.modifierDossier(id, dossier);
+    @PutMapping("/{id}")
+    public ResponseEntity<Patient> updatePatient(@PathVariable Long id, @RequestBody Patient patient) {
+        return ResponseEntity.ok(patientService.updatePatient(id, patient));
     }
 
-    @DeleteMapping("/supprimer/{id}")
-    public void supprimer(@PathVariable String id) {
-        service.supprimerDossier(id);
-    }
-
-    // ==========================================
-    // --- ROUTES DE RECHERCHE ET MÉTIERS ---
-    // ==========================================
-
-    // ✅ CORRECTION : Une seule route pour la recherche globale
-    @GetMapping("/search")
-    public List<DossierMedical> rechercherPatients(@RequestParam("motCle") String motCle) {
-        return service.rechercheGlobale(motCle);
-    }
-
-    @GetMapping("/cin/{cin}")
-    public DossierMedical getByCin(@PathVariable String cin) {
-        return service.trouverParCin(cin);
-    }
-
-    @GetMapping("/groupe")
-    public List<DossierMedical> getByGroupe(@RequestParam("sang") String groupeSanguin) {
-        return service.filtrerParGroupeSanguin(groupeSanguin);
-    }
-
-    @GetMapping("/urgences")
-    public List<DossierMedical> getUrgences() {
-        return service.obtenirPatientsUrgents();
-    }
-
-    // ==========================================
-    // --- HISTORIQUE (TIMELINE) ---
-    // ==========================================
-
-    @GetMapping("/{id}/history")
-    public List<DossierHistory> getHistory(@PathVariable String id) {
-        return service.getHistorique(id);
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePatient(@PathVariable Long id) {
+        patientService.deletePatient(id);
+        return ResponseEntity.noContent().build();
     }
 }

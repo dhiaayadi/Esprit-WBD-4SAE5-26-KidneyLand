@@ -1,0 +1,169 @@
+<div class="content container-fluid">
+    
+    <div class="page-header">
+        <div class="row align-items-center">
+            <div class="col-sm-12">
+                <ul class="breadcrumb">
+                    <li class="breadcrumb-item"><a routerLink="/patient-list">Patients</a></li>
+                    <li class="breadcrumb-item"><i class="feather-chevron-right"></i></li>
+                    <li class="breadcrumb-item active">Tableau de Bord du Patient</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div *ngIf="currentPatient?.erreur" class="alert alert-danger shadow-sm fw-bold">
+        <i class="feather-alert-triangle me-2"></i>
+        Impossible de charger le dossier de ce patient. Veuillez vérifier que votre backend Spring Boot (port 8082) est bien lancé.
+    </div>
+
+    <div *ngIf="currentPatient && !currentPatient.erreur; else loading">
+        
+        <div class="alert alert-danger fw-bold mb-4 shadow-sm" 
+             *ngIf="currentPatient.statutActuel === 'Urgence Critique'">
+            <i class="feather-alert-octagon me-2"></i> ATTENTION : État critique détecté (Paramètres vitaux anormaux). Surveillance prioritaire requise.
+        </div>
+
+        <div class="row">
+            <div class="col-xl-8">
+                
+                <div class="card good-morning-blk shadow-sm mb-4">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-6">
+                                <h2 class="mb-2">{{ currentPatient.nom }} {{ currentPatient.prenom }}</h2>
+                                <p class="mb-2 text-muted">CIN: <b class="text-dark">{{ currentPatient.cin }}</b> | Email: <b class="text-dark">{{ currentPatient.email }}</b></p>
+                                
+                                <div class="mt-3">
+                                    <span class="text-muted me-2">Statut actuel :</span>
+                                    <span class="badge px-3 py-2 fs-6" 
+                                          [ngClass]="currentPatient.statutActuel === 'Stable' ? 'bg-success' : (currentPatient.statutActuel === 'Urgence Critique' ? 'bg-danger' : 'bg-primary')">
+                                        {{ currentPatient.statutActuel || 'Nouveau' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-6 text-end d-none d-md-block">
+                                <img src="assets/img/morning-img-03.png" width="180" alt="Illustration patient">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 col-lg-3 d-flex">
+                        <div class="card report-blk text-center shadow-sm w-100">
+                            <div class="card-body">
+                                <div class="report-head mb-3 justify-content-center">
+                                    <h6 class="text-muted m-0"><i class="feather-thermometer text-warning me-2"></i>Température</h6>
+                                </div>
+                                <h3 class="text-warning mb-0">{{ currentPatient.healthStats?.temperature || '--' }} <small class="fs-6 text-muted">°C</small></h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 col-lg-3 d-flex">
+                        <div class="card report-blk text-center shadow-sm w-100">
+                            <div class="card-body">
+                                <div class="report-head mb-3 justify-content-center">
+                                    <h6 class="text-muted m-0"><i class="feather-activity text-danger me-2"></i>Pouls</h6>
+                                </div>
+                                <h3 class="text-danger mb-0">{{ currentPatient.healthStats?.heartRate || '--' }} <small class="fs-6 text-muted">bpm</small></h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 col-lg-3 d-flex">
+                        <div class="card report-blk text-center shadow-sm w-100">
+                            <div class="card-body">
+                                <div class="report-head mb-3 justify-content-center">
+                                    <h6 class="text-muted m-0"><i class="feather-pie-chart text-primary me-2"></i>Indice IMC</h6>
+                                </div>
+                                <h3 class="text-primary mb-0">{{ calculerBMI }}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6 col-lg-3 d-flex">
+                        <div class="card report-blk text-center shadow-sm w-100">
+                            <div class="card-body">
+                                <div class="report-head mb-3 justify-content-center">
+                                    <h6 class="text-muted m-0"><i class="feather-moon text-info me-2"></i>Sommeil</h6>
+                                </div>
+                                <h3 class="text-info mb-0">{{ currentPatient.healthStats?.sleepHours || '--' }} <small class="fs-6 text-muted">h</small></h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mt-2">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">Informations Biométriques</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 mb-3">
+                                <p class="text-muted mb-1">Poids</p>
+                                <h5 class="fw-bold">{{ currentPatient.poids ? currentPatient.poids + ' kg' : 'Non renseigné' }}</h5>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <p class="text-muted mb-1">Taille</p>
+                                <h5 class="fw-bold">{{ currentPatient.taille ? currentPatient.taille + ' cm' : 'Non renseignée' }}</h5>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <p class="text-muted mb-1">Groupe Sanguin</p>
+                                <h5 class="fw-bold text-danger">{{ currentPatient.groupeSanguin || 'Inconnu' }}</h5>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <p class="text-muted mb-1">Année de naissance</p>
+                                <h5 class="fw-bold">{{ currentPatient.anneeNaissance }}</h5>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div> <div class="col-xl-4 d-flex">
+                <div class="card w-100 shadow-sm h-100">
+                    <div class="card-header bg-white border-bottom">
+                        <h4 class="card-title mb-0">
+                            <i class="feather-clock text-primary me-2"></i> Historique d'Audit
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="activity-timeline" style="max-height: 550px; overflow-y: auto;">
+                            
+                            <ul class="timeline-list p-0" style="list-style: none; border-left: 2px solid #e0e0e0; margin-left: 10px; padding-left: 20px !important;" *ngIf="historiqueMedical.length > 0">
+                                
+                                <li *ngFor="let h of historiqueMedical" style="position: relative; margin-bottom: 25px;">
+                                    <div style="position: absolute; left: -26px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background-color: #2e37a4; border: 2px solid #fff;"></div>
+                                    
+                                    <div class="timeline-content">
+                                        <span class="text-muted d-block mb-1" style="font-size: 0.85rem;">
+                                            <i class="feather-calendar me-1" style="font-size: 12px;"></i> 
+                                            {{ h.dateAction | date:'dd MMM yyyy à HH:mm' }}
+                                        </span>
+                                        <h6 class="fw-bold fs-6 mb-1 text-dark">{{ h.actionType }}</h6>
+                                        <p class="text-muted mb-0" style="font-size: 0.9rem;">
+                                            <i class="feather-user me-1" style="font-size: 12px;"></i> Effectué par : {{ h.auteurAction }}
+                                        </p>
+                                    </div>
+                                </li>
+
+                            </ul>
+
+                            <div *ngIf="historiqueMedical.length === 0" class="text-center text-muted mt-5">
+                                <i class="feather-info mb-3 d-block" style="font-size: 30px;"></i>
+                                <p>Aucun événement médical récent enregistré pour ce patient.</p>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div> </div> </div> <ng-template #loading>
+        <div *ngIf="!currentPatient?.erreur" class="text-center p-5 mt-5">
+            <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+            <h4 class="mt-4 text-muted">Synchronisation sécurisée du dossier médical...</h4>
+            <p class="text-muted">Veuillez patienter pendant la récupération des données.</p>
+        </div>
+    </ng-template>
+
+</div>

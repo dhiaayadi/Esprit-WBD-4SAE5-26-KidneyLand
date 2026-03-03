@@ -1,56 +1,77 @@
 version: '3.8'
 
 services:
-  # ==========================================
-  # ZONE DONNÉES (Seulement Postgres en local)
-  # ==========================================
-
-  # MongoDB est supprimé car vous utilisez ATLAS (Cloud)
-  # Mongo-Express est supprimé car Atlas a déjà une interface web
-
-  postgres:
-    image: postgres:15
-    container_name: app_postgres
+  # Base de données MySQL
+  mysql-db:
+    image: mysql:8.0
+    container_name: kidney_mysql
     restart: always
     environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
-      POSTGRES_DB: kidney_sql_db
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: kidney_db
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  pgadmin:
-    image: dpage/pgadmin4
-    container_name: app_pgadmin
+  # RabbitMQ pour la communication asynchrone
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: kidney_rabbitmq
     restart: always
     ports:
-      - "5050:80"
+      - "5672:5672"
+      - "15672:15672"
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@softcare.tn
-      PGADMIN_DEFAULT_PASSWORD: admin
-    depends_on:
-      - postgres
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
 
-  # ==========================================
-  # ZONE MICROSERVICES (Connectés à Atlas)
-  # ==========================================
-
-  # 1. Gestion Utilisateurs
-  user-service:
-    build:
-      context: ./backend/User-Service
-      dockerfile: Dockerfile
-    container_name: app_user_service
+  # Serveur de Configuration
+  config-service:
+    build: ./backend/config-service
+    container_name: kidney_config
     ports:
-      - "8080:8080"
-    environment:
-      # ✅ VOTRE URL ATLAS ICI
-      SPRING_DATA_MONGODB_URI: "mongodb+srv://dhiaayadi:dhiaayadi@cluster0.93qvfaw.mongodb.net/KidneyDatabase?retryWrites=true&w=majority&appName=Cluster0"
-      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      - "8888:8888"
+    depends_on:
+      mysql-db:
+        condition: service_healthy
 
-  # 2. Gestion Dossier Patient
+  # Serveur Eureka (Discovery)
+  discovery-service:
+    build: ./backend/discovery-service
+    container_name: kidney_eureka
+    ports:
+      - "8761:8761"
+    depends_on:
+      - config-service
+
+  # Microservice Hospitalisation
+  hospitalization-service:
+    build:
+      context: ./backend/Hospitalization-Service
+      dockerfile: Dockerfile
+    container_name: app_hospitalization
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
+      # URL MySQL utilisant le nom du service Docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true
+      # URL Eureka utilisant le nom du service Docker
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
+      SPRING_RABBITMQ_HOST: kidney_rabbitmq
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+    depends_on:
+      - mysql-db
+      - rabbitmq
+      - discovery-service
+
+  # Microservice Patient
   patient-service:
     build:
       context: ./backend/Patient-Service
@@ -59,38 +80,25 @@ services:
     ports:
       - "8082:8082"
     environment:
-      # ✅ VOTRE URL ATLAS ICI
-      SPRING_DATA_MONGODB_URI: "mongodb+srv://dhiaayadi:dhiaayadi@cluster0.93qvfaw.mongodb.net/KidneyDatabase?retryWrites=true&w=majority&appName=Cluster0"
-      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
-
-  # 3. Intelligence & Jumeau Numérique
-  clinical-insight-service:
-    build:
-      context: ./backend/Clinical-Insight-Service
-      dockerfile: Dockerfile
-    container_name: app_clinical_insight
-    ports:
-      - "8083:8083"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
+      SPRING_RABBITMQ_HOST: kidney_rabbitmq
     depends_on:
-      - patient-service
+      - mysql-db
+      - discovery-service
+
+  # API Gateway
+  gateway-service:
+    build: ./backend/Gateway-Service
+    container_name: app_gateway
+    ports:
+      - "8060:8060"
     environment:
-      # ✅ VOTRE URL ATLAS ICI
-      SPRING_DATA_MONGODB_URI: "mongodb+srv://dhiaayadi:dhiaayadi@cluster0.93qvfaw.mongodb.net/KidneyDatabase?retryWrites=true&w=majority&appName=Cluster0"
-      PATIENT_SERVICE_URL: http://app_patient_service:8082
-      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
-
-  # ==========================================
-  # ZONE FRONTEND
-  # ==========================================
-  frontend:
-    build: ./frontend
-    container_name: app_frontend
-    ports:
-      - "4200:4200"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
     depends_on:
-      - user-service
-      - patient-service
-      - clinical-insight-service
+      - discovery-service
 
 volumes:
-  postgres_data:
+  mysql_data:
