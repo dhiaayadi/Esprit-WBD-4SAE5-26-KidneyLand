@@ -3,6 +3,7 @@ package tn.SoftCare.Rendezvous_Service.controller;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 import tn.SoftCare.Rendezvous_Service.entity.Appointment;
 import tn.SoftCare.Rendezvous_Service.service.AppointmentService;
 
@@ -27,7 +28,13 @@ public class AppointmentController {
     @PostMapping
     public ResponseEntity<?> addAppointment(@RequestBody Appointment appointment) {
         try {
+            // 1. On enregistre le rendez-vous (Synchrone)
             Appointment savedAppointment = appointmentService.addAppointment(appointment);
+
+            // 2. On lance la notification (Asynchrone)
+            // Le service va exécuter ça en arrière-plan sans faire attendre Postman
+            appointmentService.envoyerNotificationAsync(savedAppointment.getNomPatient());
+
             return new ResponseEntity<>(savedAppointment, HttpStatus.CREATED);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
@@ -90,5 +97,12 @@ public class AppointmentController {
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         }
         return new ResponseEntity<>(list, HttpStatus.OK);
+    }
+    @GetMapping("/test-communication")
+    public ResponseEntity<String> testComm() {
+        RestTemplate restTemplate = new RestTemplate();
+        // On appelle une API externe gratuite pour prouver que le service peut sortir de sa bulle
+        String response = restTemplate.getForObject("https://jsonplaceholder.typicode.com/todos/1", String.class);
+        return ResponseEntity.ok("Réponse du service externe : " + response);
     }
 }

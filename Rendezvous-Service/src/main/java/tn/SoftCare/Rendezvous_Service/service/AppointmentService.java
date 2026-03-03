@@ -11,6 +11,7 @@ public interface AppointmentService {
     Appointment getAppointmentById(Long id);
     Appointment updateAppointment(Long id, Appointment appointment);
     void deleteAppointment(Long id);
+    void envoyerNotificationAsync(String nomPatient);
 
     // Fonctionnalités Avancées (Recherche)
     List<Appointment> getAppointmentsByPatient(String nomPatient);

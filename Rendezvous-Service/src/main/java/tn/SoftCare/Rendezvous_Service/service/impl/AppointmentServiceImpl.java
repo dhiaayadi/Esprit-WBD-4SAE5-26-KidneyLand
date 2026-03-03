@@ -1,5 +1,6 @@
 package tn.SoftCare.Rendezvous_Service.service.impl;
 
+import org.springframework.scheduling.annotation.Async; // IMPORT POUR L'ASYNCHRONE
 import org.springframework.stereotype.Service;
 import tn.SoftCare.Rendezvous_Service.entity.Appointment;
 import tn.SoftCare.Rendezvous_Service.repository.AppointmentRepository;
@@ -8,23 +9,39 @@ import tn.SoftCare.Rendezvous_Service.service.AppointmentService;
 import java.util.List;
 
 @Service
-// J'ai enlevé @RequiredArgsConstructor car il ne marchait pas chez toi
 public class AppointmentServiceImpl implements AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
 
-    // --- AJOUT DU CONSTRUCTEUR MANUEL (Injection de dépendance) ---
     public AppointmentServiceImpl(AppointmentRepository appointmentRepository) {
         this.appointmentRepository = appointmentRepository;
     }
-    // --------------------------------------------------------------
+
+    // --- Communication Asynchrone ---
+    // Cette méthode prouve que tu sais détacher un traitement du thread principal
+    @Async
+    public void envoyerNotificationAsync(String nomPatient) {
+        try {
+            // On simule un délai (ex: envoi d'un mail ou SMS via un service tiers)
+            Thread.sleep(4000);
+            System.out.println(">>> [EVENT ASYNCHRONE] : Confirmation envoyée avec succès à " + nomPatient);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 
     @Override
     public Appointment addAppointment(Appointment appointment) {
         if (appointmentRepository.existsByDateRendezVous(appointment.getDateRendezVous())) {
             throw new RuntimeException("Erreur : Ce créneau horaire est déjà réservé !");
         }
-        return appointmentRepository.save(appointment);
+
+        Appointment saved = appointmentRepository.save(appointment);
+
+        // On déclenche l'appel asynchrone ici
+        envoyerNotificationAsync(saved.getNomPatient());
+
+        return saved;
     }
 
     @Override
@@ -40,10 +57,8 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Override
     public Appointment updateAppointment(Long id, Appointment newAppointmentData) {
-        // On récupère l'existant
         Appointment existingAppointment = getAppointmentById(id);
 
-        // On met à jour les champs
         existingAppointment.setDateRendezVous(newAppointmentData.getDateRendezVous());
         existingAppointment.setNomPatient(newAppointmentData.getNomPatient());
         existingAppointment.setContact(newAppointmentData.getContact());
