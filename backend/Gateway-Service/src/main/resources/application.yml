@@ -1,0 +1,43 @@
+server:
+  port: 8090
+
+spring:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # ----------------------------------------------------
+        # ROUTE: Treatment Management Service
+        # ----------------------------------------------------
+        - id: treatment-service-route
+          # lb:// tells the gateway to find the IP via Eureka
+          uri: lb://TREATMENT-MANAGEMENT-SERVICE
+          predicates:
+            # Matches your @RequestMapping("/api/treatments")
+            - Path=/api/treatments/**
+
+        # ----------------------------------------------------
+        # ROUTE: Patient Service (Example)
+        # ----------------------------------------------------
+        - id: patient-service-route
+          uri: lb://PATIENT-SERVICE
+          predicates:
+            - Path=/api/patients/**
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+# Optional: Add logging to see the routing in your console
+logging:
+  level:
+    org.springframework.cloud.gateway: TRACE
+    org.springframework.http.server.reactive: DEBUG
+
+    eureka:
+      instance:
+        prefer-ip-address=true:
