@@ -6,6 +6,7 @@ RUN mvn clean package -DskipTests
 
 # Étape 2 : Lancement (Run) avec Java 21
 FROM eclipse-temurin:21-jdk-alpine
+RUN apk add --no-cache curl
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-ENTRYPOINT ["java","-jar","/app.jar"]
+ENTRYPOINT ["java","-jar","app.jar"]
