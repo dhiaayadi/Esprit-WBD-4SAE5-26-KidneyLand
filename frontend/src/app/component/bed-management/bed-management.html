@@ -1,0 +1,75 @@
+<div class="page-wrapper bg-light pb-5">
+  <div class="container-fluid pt-4">
+
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+      <div class="card-body p-4 d-flex justify-content-between align-items-center">
+        <div>
+          <h4 class="fw-bold mb-0"><i class="fa-solid fa-bed text-primary me-2"></i> Smart Bed Management</h4>
+          <p class="text-muted small mb-0 mt-1">Drag and drop patients to reassign beds in real-time.</p>
+        </div>
+        <div style="min-width: 250px;">
+          <select class="form-select shadow-sm fw-bold text-primary" [(ngModel)]="selectedDepartmentId" (change)="onDepartmentChange()">
+            <option *ngFor="let dept of departments" [value]="dept.id || dept._id">{{ dept.name }}</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center py-5" *ngIf="isLoading">
+      <div class="spinner-border text-primary"></div>
+      <p class="mt-2 text-muted fw-bold">Loading floor plan...</p>
+    </div>
+
+    <div *ngIf="!isLoading && layout">
+      <div class="d-flex gap-3 mb-4">
+        <span class="badge bg-white text-dark border px-3 py-2 shadow-sm">Total: {{ layout.totalCapacity }}</span>
+        <<span class="badge bg-danger bg-opacity-10 text-danger-emphasis border border-danger px-3 py-2 shadow-sm">
+  Occupied: {{ layout.currentOccupancy }}
+</span>
+        <span class="badge bg-success bg-opacity-10 text-success border border-success px-3 py-2 shadow-sm">Available: {{ layout.totalCapacity - layout.currentOccupancy }}</span>
+      </div>
+
+      <div class="bed-grid" cdkDropListGroup>
+        <div *ngFor="let bed of layout.beds" class="bed-slot">
+          <div class="bed-drop-zone shadow-sm"
+               cdkDropList [cdkDropListData]="bed" (cdkDropListDropped)="onDrop($event)"
+               [ngClass]="{'available': !bed.occupied, 'occupied-bg': bed.occupied}"
+               (click)="openPatientDetails(bed)">
+
+            <div class="bed-header">
+              <span class="fw-bold text-secondary">{{ bed.bedNumber }}</span>
+              <i class="fa-solid fa-bed" [ngClass]="bed.occupied ? 'text-danger' : 'text-success'"></i>
+            </div>
+
+            <div *ngIf="bed.occupied" class="patient-card shadow" cdkDrag [cdkDragData]="bed">
+              <div class="example-custom-placeholder" *cdkDragPlaceholder></div>
+              <div class="text-center">
+                <div class="patient-avatar mb-2">
+                  <i class="fa-solid fa-hospital-user fa-2x text-white"></i>
+                </div>
+                <h6 class="mb-0 fw-bold text-dark text-truncate" style="max-width: 100px;">ID: {{ bed.currentPatientId | slice:0:8 }}</h6>
+                <span class="badge bg-danger mt-2">Clinical History</span>
+              </div>
+            </div>
+
+            <div *ngIf="!bed.occupied" class="empty-bed d-flex flex-column justify-content-center align-items-center h-100 opacity-50">
+              <i class="fa-solid fa-check-circle fa-2x text-success mb-2"></i>
+              <span class="small fw-bold text-success">Available</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="side-panel-overlay" *ngIf="selectedHospitalizationId" (click)="closeSidePanel()"></div>
+<div class="side-panel shadow-lg" [class.open]="selectedHospitalizationId">
+  <div class="panel-header p-3 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-clock-rotate-left me-2"></i>Patient Journey</h5>
+    <button class="btn-close" (click)="closeSidePanel()"></button>
+  </div>
+  <div class="panel-body" *ngIf="selectedHospitalizationId">
+    <app-clinical-timeline [hospitalizationId]="selectedHospitalizationId"></app-clinical-timeline>
+  </div>
+</div>

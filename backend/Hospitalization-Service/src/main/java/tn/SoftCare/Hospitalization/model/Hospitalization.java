@@ -1,7 +1,11 @@
 package tn.SoftCare.Hospitalization.model;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -11,26 +15,37 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-@Data
+@Getter
+@Setter
+@ToString(exclude = "reports") // Empêche la boucle infinie dans les logs/debug
 @Entity
 @Table(name = "hospitalizations")
-@EntityListeners(AuditingEntityListener.class)
 public class Hospitalization {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
+    @Column(nullable = false)
     private String patientId;
+
+    @Column(nullable = false)
     private String departmentId;
+
+    @Column(nullable = false)
     private String bedNumber;
 
     private LocalDateTime admissionDate;
     private LocalDateTime dischargeDate;
-    private String reason;
-    private String status;
 
-    @Transient // Indique à la base de données de NE PAS créer de colonne pour ça
+    @Column(length = 500)
+    private String reason;
+
+    @Column(nullable = false)
+    private String status; // "Admitted", "Discharged"
+
+    // Champ calculé non stocké en base
+    @Transient
     private Long totalStayDays;
 
     @CreatedDate
@@ -40,7 +55,6 @@ public class Hospitalization {
     @LastModifiedDate
     private LocalDateTime updatedAt;
 
-    // Relation One-To-Many avec les rapports
     @OneToMany(mappedBy = "hospitalization", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Report> reports = new ArrayList<>();
-}
+    @JsonIgnore
+    private List<Report> reports;}

@@ -1,0 +1,14 @@
+  server:
+    port: 8888 # Port standard du Config Server
+
+  spring:
+    application:
+      name: config-service
+    cloud:
+      config:
+        server:
+          git:
+            # \uD83C\uDF1F CORRECTION ICI : Utilisez des slashes (/) au lieu de (\)
+            uri: file:///C:/WebDConfigRepo
+            # CloneOnStart force le serveur \u00E0 v\u00E9rifier le dossier au d\u00E9marrage
+            clone-on-start: true

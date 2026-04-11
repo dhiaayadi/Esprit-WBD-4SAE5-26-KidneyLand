@@ -1,30 +1,64 @@
 package tn.SoftCare.Hospitalization.service;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.TypedQuery;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import tn.SoftCare.Hospitalization.dto.BedDetailDTO;
+import tn.SoftCare.Hospitalization.dto.DepartmentLayoutDTO;
 import tn.SoftCare.Hospitalization.model.Department;
+import tn.SoftCare.Hospitalization.model.Hospitalization;
 import tn.SoftCare.Hospitalization.repository.DepartmentRepository;
+import tn.SoftCare.Hospitalization.repository.HospitalizationRepository;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class DepartmentService {
 
     private final DepartmentRepository repository;
+    private final HospitalizationRepository hospitalizationRepository;
 
-    // On remplace MongoTemplate par EntityManager pour les requêtes complexes en SQL
-    @PersistenceContext
-    private EntityManager entityManager;
+    // 🌟 Récupérer le plan visuel des lits
+    public DepartmentLayoutDTO getDepartmentLayout(String departmentId) {
+        Department dept = repository.findById(departmentId)
+                .orElseThrow(() -> new RuntimeException("Department not found"));
 
+        List<Hospitalization> activeHosp =
+                hospitalizationRepository.findByDepartmentIdAndStatus(departmentId, "Admitted");
+
+        DepartmentLayoutDTO layout = new DepartmentLayoutDTO();
+        layout.setDepartmentId(dept.getId());
+        layout.setDepartmentName(dept.getName());
+        layout.setTotalCapacity(dept.getTotalCapacity());
+        layout.setCurrentOccupancy(dept.getCurrentOccupancy());
+
+        List<BedDetailDTO> bedDetails = new ArrayList<>();
+
+        for (Department.Bed bed : dept.getBeds()) {
+            BedDetailDTO dto = new BedDetailDTO();
+            dto.setBedNumber(bed.getBedNumber());
+            dto.setOccupied(bed.isOccupied());
+
+            if (bed.isOccupied()) {
+                activeHosp.stream()
+                        .filter(h -> bed.getBedNumber().equals(h.getBedNumber()))
+                        .findFirst()
+                        .ifPresent(h -> {
+                            dto.setCurrentHospitalizationId(h.getId());
+                            dto.setCurrentPatientId(h.getPatientId());
+                        });
+            }
+            bedDetails.add(dto);
+        }
+
+        layout.setBeds(bedDetails);
+        return layout;
+    }
+
+    // 🔍 Recherche et tri
     public List<Department> searchAndSortDepartments(
             String name,
             String type,
@@ -32,54 +66,52 @@ public class DepartmentService {
             String sortBy,
             String sortDir) {
 
-        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Department> query = cb.createQuery(Department.class);
-        Root<Department> root = query.from(Department.class);
+        List<Department> departments = repository.findAll();
 
-        List<Predicate> predicates = new ArrayList<>();
+        return departments.stream()
+                .filter(d -> name == null || d.getName().toLowerCase().contains(name.toLowerCase()))
+                .filter(d -> type == null || d.getType().equalsIgnoreCase(type))
+                .filter(d -> {
+                    if (status == null || status.isEmpty()) return true;
 
-        // 1. Filtres dynamiques classiques
-        if (name != null && !name.trim().isEmpty()) {
-            predicates.add(cb.like(cb.lower(root.get("name")), "%" + name.toLowerCase() + "%"));
-        }
-        if (type != null && !type.trim().isEmpty()) {
-            predicates.add(cb.equal(root.get("type"), type));
-        }
-
-        // 2. GESTION INTELLIGENTE DU STATUT (Active / Inactive / Full)
-        if ("Full".equalsIgnoreCase(status)) {
-            predicates.add(cb.equal(root.get("status"), "Active"));
-            // Comparaison SQL : currentOccupancy >= totalCapacity
-            predicates.add(cb.greaterThanOrEqualTo(root.get("currentOccupancy"), root.get("totalCapacity")));
-
-        } else if ("Active".equalsIgnoreCase(status)) {
-            predicates.add(cb.equal(root.get("status"), "Active"));
-            // S'il cherche "Active", on exclut ceux qui sont "Full" (currentOccupancy < totalCapacity)
-            predicates.add(cb.lessThan(root.get("currentOccupancy"), root.get("totalCapacity")));
-
-        } else if ("Inactive".equalsIgnoreCase(status)) {
-            predicates.add(cb.equal(root.get("status"), "Inactive"));
-        }
-
-        // Appliquer les filtres
-        if (!predicates.isEmpty()) {
-            query.where(cb.and(predicates.toArray(new Predicate[0])));
-        }
-
-        // 3. Tri dynamique
-        String sortProperty = (sortBy != null && !sortBy.trim().isEmpty()) ? sortBy : "name";
-        if ("desc".equalsIgnoreCase(sortDir)) {
-            query.orderBy(cb.desc(root.get(sortProperty)));
-        } else {
-            query.orderBy(cb.asc(root.get(sortProperty)));
-        }
-
-        // 4. Exécution
-        TypedQuery<Department> typedQuery = entityManager.createQuery(query);
-        return typedQuery.getResultList();
+                    switch (status.toLowerCase()) {
+                        case "full":
+                            return "Active".equalsIgnoreCase(d.getStatus()) &&
+                                    d.getCurrentOccupancy() >= d.getTotalCapacity();
+                        case "active":
+                            return "Active".equalsIgnoreCase(d.getStatus()) &&
+                                    d.getCurrentOccupancy() < d.getTotalCapacity();
+                        case "inactive":
+                            return "Inactive".equalsIgnoreCase(d.getStatus());
+                        default:
+                            return true;
+                    }
+                })
+                .sorted(getDepartmentComparator(sortBy, sortDir))
+                .collect(Collectors.toList());
     }
 
-    // Create a new Department
+    private Comparator<Department> getDepartmentComparator(String sortBy, String sortDir) {
+        Comparator<Department> comparator;
+
+        if ("type".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparing(Department::getType);
+        } else if ("totalCapacity".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparingInt(Department::getTotalCapacity);
+        } else if ("currentOccupancy".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparingInt(Department::getCurrentOccupancy);
+        } else {
+            comparator = Comparator.comparing(Department::getName);
+        }
+
+        if ("desc".equalsIgnoreCase(sortDir)) {
+            comparator = comparator.reversed();
+        }
+
+        return comparator;
+    }
+
+    // ➕ Création d'un département
     public Department createDepartment(Department department) {
 
         if (department.getTotalCapacity() > 0 &&
@@ -92,13 +124,7 @@ public class DepartmentService {
                 Department.Bed newBed = new Department.Bed();
                 String formattedNumber = String.format("%02d", i);
                 newBed.setBedNumber("BED-" + formattedNumber);
-
-                if (i <= simulatedOccupancy) {
-                    newBed.setOccupied(true); // Verrouillé
-                } else {
-                    newBed.setOccupied(false); // Libre
-                }
-
+                newBed.setOccupied(i <= simulatedOccupancy);
                 generatedBeds.add(newBed);
             }
 
@@ -108,7 +134,6 @@ public class DepartmentService {
         return repository.save(department);
     }
 
-    // Get all departments
     public List<Department> getAllDepartments() {
         return repository.findAll();
     }
@@ -118,7 +143,7 @@ public class DepartmentService {
                 .orElseThrow(() -> new RuntimeException("Department not found"));
     }
 
-    public void DeleteDepartment(String id) {
+    public void deleteDepartment(String id) {
         repository.deleteById(id);
     }
 

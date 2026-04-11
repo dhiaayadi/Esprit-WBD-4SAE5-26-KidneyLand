@@ -1,0 +1,66 @@
+<div class="page-wrapper">
+  <div class="content">
+
+    <div class="page-header d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h3 class="page-title text-danger fw-bold">
+          <i class="fa-solid fa-heart-pulse heartbeat-icon me-2"></i> Active Clinical Alerts
+        </h3>
+        <p class="text-muted mb-0">Patients requiring immediate medical attention.</p>
+      </div>
+
+      <div class="d-flex align-items-center gap-3">
+        <button *ngIf="activeAlerts.length > 1" class="btn btn-outline-danger shadow-sm fw-bold" (click)="acknowledgeAll()">
+          <i class="fa-solid fa-check-double me-1"></i> Resolve All
+        </button>
+
+        <div class="badge bg-danger fs-5 px-3 py-2 rounded-pill shadow-sm">
+          {{ activeAlerts.length }} Critical
+        </div>
+      </div>
+    </div>
+    <div *ngIf="activeAlerts.length === 0" class="row">
+      <div class="col-12 text-center p-5 bg-white rounded shadow-sm border border-light">
+        <i class="fa-solid fa-shield-check text-success" style="font-size: 4rem;"></i>
+        <h4 class="mt-3 fw-bold text-dark">No Active Emergencies</h4>
+        <p class="text-muted">All patients are currently stable.</p>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 col-lg-4 mb-4" *ngFor="let alert of activeAlerts">
+        <div class="card h-100 border-0 shadow-sm" style="border-top: 5px solid #dc3545 !important;">
+          <div class="card-body">
+
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <div>
+                <h5 class="card-title fw-bold text-dark mb-0">{{ alert.patientId }}</h5>
+                <small class="text-muted">
+                  <i class="fa-solid fa-location-dot me-1"></i> Dept: {{ alert.department }} | Rm: {{ alert.roomNumber }}
+                </small>
+              </div>
+              <span class="badge bg-danger-transparent text-danger fw-bold pulse-badge">
+                <i class="fa-regular fa-clock me-1"></i> {{ alert.triggeredAt | date:'HH:mm' }}
+              </span>
+            </div>
+
+            <div class="bg-light p-3 rounded mb-4 border-start border-danger border-3">
+              <h6 class="text-danger fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Abnormal Vitals</h6>
+              <p class="text-dark small mb-0 fw-medium">{{ alert.message }}</p>
+            </div>
+
+            <div class="d-flex gap-2 mt-auto">
+
+
+              <button class="btn btn-success flex-fill fw-bold shadow-sm" (click)="acknowledge(alert.id, $event)">
+                <i class="fa-solid fa-check-double me-1"></i> Treat & Resolve
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

@@ -1,0 +1,77 @@
+.search-box {
+  background: white;
+  border-radius: 50px;
+  overflow: hidden;
+  padding: 5px;
+}
+
+.search-box input {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.dept-icon {
+  width: 35px;
+  height: 35px;
+  background: #f0f7ff;
+  color: #0d6efd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.bg-soft-info {
+  background-color: #e0f4ff;
+  color: #055160;
+}
+
+.duration-pill {
+  background: #f8f9fa;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6c757d;
+}
+
+.duration-pill.active {
+  background: #e6fffa;
+  color: #047857;
+  border: 1px solid #b2f5ea;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.status-card {
+  border-radius: 15px;
+  background-color: #ffffff;
+  min-height: 120px; /* Force la même hauteur */
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.status-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px rgba(0,0,0,0.08) !important;
+}
+
+.status-card h6 {
+  letter-spacing: 1px;
+}
+
+.status-card h2 {
+  font-size: 2.2rem;
+  color: #212529; /* Noir profond */
+}
+
+/* Badge style pour Current Status */
+.badge {
+  border-radius: 8px;
+  font-weight: 700;
+}

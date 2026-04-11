@@ -1,18 +1,12 @@
 package tn.SoftCare.Hospitalization.service;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.TypedQuery;
-import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.SoftCare.Hospitalization.config.RabbitMQConfig;
+import tn.SoftCare.Hospitalization.dto.ClinicalTimelineEventDTO;
+import tn.SoftCare.Hospitalization.dto.HospitalizationDTO;
 import tn.SoftCare.Hospitalization.dto.HospitalizationStats;
 import tn.SoftCare.Hospitalization.model.Department;
 import tn.SoftCare.Hospitalization.model.Hospitalization;
@@ -22,10 +16,7 @@ import tn.SoftCare.Hospitalization.repository.HospitalizationRepository;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -33,17 +24,192 @@ import java.util.stream.Collectors;
 @Transactional
 public class HospitalizationService {
 
-    @Autowired
-    private HospitalizationRepository hospitalizationRepository;
-    @Autowired
-    private DepartmentRepository departmentRepository;
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
+    private final HospitalizationRepository hospitalizationRepository;
+    private final DepartmentRepository departmentRepository;
+    private final RabbitTemplate rabbitTemplate;
 
-    // Remplacement de MongoTemplate par EntityManager
-    @PersistenceContext
-    private EntityManager entityManager;
+    /* =======================================================
+       🔍 SEARCH & SORT
+    ======================================================= */
+    /* =======================================================
+   ✏️ UPDATE HOSPITALIZATION
+======================================================= */
+    @Transactional
+    public Hospitalization updateHospitalization(String id, Hospitalization updatedData) {
 
+        Hospitalization existingHosp = hospitalizationRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Hospitalization not found"));
+
+        boolean hasBedChanged =
+                !existingHosp.getBedNumber().equals(updatedData.getBedNumber()) ||
+                        !existingHosp.getDepartmentId().equals(updatedData.getDepartmentId());
+
+        if (hasBedChanged) {
+
+            // 🔹 Libérer l'ancien lit
+            Department oldDept = departmentRepository
+                    .findById(existingHosp.getDepartmentId())
+                    .orElseThrow(() -> new RuntimeException("Old department not found"));
+
+            oldDept.getBeds().stream()
+                    .filter(b -> b.getBedNumber().equals(existingHosp.getBedNumber()))
+                    .findFirst()
+                    .ifPresent(bed -> bed.setOccupied(false));
+
+            if (oldDept.getCurrentOccupancy() > 0) {
+                oldDept.setCurrentOccupancy(oldDept.getCurrentOccupancy() - 1);
+            }
+            departmentRepository.save(oldDept);
+
+            // 🔹 Occuper le nouveau lit
+            Department newDept = departmentRepository
+                    .findById(updatedData.getDepartmentId())
+                    .orElseThrow(() -> new RuntimeException("New department not found"));
+
+            newDept.getBeds().stream()
+                    .filter(b -> b.getBedNumber().equals(updatedData.getBedNumber()))
+                    .findFirst()
+                    .ifPresent(bed -> {
+                        if (bed.isOccupied()) {
+                            throw new RuntimeException("New bed is already occupied!");
+                        }
+                        bed.setOccupied(true);
+                    });
+
+            newDept.setCurrentOccupancy(newDept.getCurrentOccupancy() + 1);
+            departmentRepository.save(newDept);
+        }
+
+
+        // Mise à jour des champs
+        existingHosp.setDepartmentId(updatedData.getDepartmentId());
+        existingHosp.setBedNumber(updatedData.getBedNumber());
+        existingHosp.setReason(updatedData.getReason());
+        existingHosp.setStatus(updatedData.getStatus());
+
+        return hospitalizationRepository.save(existingHosp);
+    }
+    @Transactional
+    public void deleteHospitalization(String id){
+
+        Hospitalization hosp = hospitalizationRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException(
+                        "Hospitalization not found with id: " + id));
+
+        // ✔️ Si le patient est encore admis → libérer les ressources
+        if ("Admitted".equalsIgnoreCase(hosp.getStatus())
+                && hosp.getDepartmentId() != null) {
+
+            Department dept = departmentRepository.findById(hosp.getDepartmentId())
+                    .orElseThrow(() -> new RuntimeException("Department not found"));
+
+            // 🔹 Libérer le lit
+            if (hosp.getBedNumber() != null) {
+                dept.getBeds().stream()
+                        .filter(bed -> bed.getBedNumber().equals(hosp.getBedNumber()))
+                        .findFirst()
+                        .ifPresent(bed -> {
+                            bed.setOccupied(false);
+                            System.out.println("Bed " + bed.getBedNumber() + " is now free.");
+                        });
+            }
+
+            // 🔹 Décrémenter occupation
+            if (dept.getCurrentOccupancy() > 0) {
+                dept.setCurrentOccupancy(dept.getCurrentOccupancy() - 1);
+            }
+
+            // 🔹 Sauvegarder département (IMPORTANT en JPA)
+            departmentRepository.save(dept);
+        }
+
+        // ✔️ Supprimer hospitalisation (MySQL / JPA)
+        hospitalizationRepository.delete(hosp);
+    }
+
+    /* =======================================================
+   🔄 TRANSFER PATIENT BED
+======================================================= */
+    @Transactional
+    public Hospitalization transferPatientBed(
+            String hospitalizationId,
+            String targetDepartmentId,
+            String targetBedNumber) {
+
+        Hospitalization hosp = hospitalizationRepository.findById(hospitalizationId)
+                .orElseThrow(() -> new RuntimeException("Hospitalization not found"));
+
+        if (!"ADMITTED".equalsIgnoreCase(hosp.getStatus())) {
+            throw new RuntimeException("Patient is not currently admitted.");
+        }
+
+        String oldDepartmentId = hosp.getDepartmentId();
+        String oldBedNumber = hosp.getBedNumber();
+
+        // ======================
+        // 1. LIBÉRER ANCIEN LIT
+        // ======================
+        Department oldDept = departmentRepository.findById(oldDepartmentId)
+                .orElseThrow(() -> new RuntimeException("Old department not found"));
+
+        oldDept.getBeds().stream()
+                .filter(b -> oldBedNumber.equals(b.getBedNumber()))
+                .findFirst()
+                .ifPresent(b -> b.setOccupied(false));
+
+        if (oldDept.getCurrentOccupancy() > 0) {
+            oldDept.setCurrentOccupancy(oldDept.getCurrentOccupancy() - 1);
+        }
+
+        departmentRepository.save(oldDept);
+
+        // ======================
+        // 2. OCCUPER NOUVEAU LIT
+        // ======================
+        Department newDept = departmentRepository.findById(targetDepartmentId)
+                .orElseThrow(() -> new RuntimeException("Target department not found"));
+
+        Department.Bed targetBed = newDept.getBeds().stream()
+                .filter(b -> targetBedNumber.equals(b.getBedNumber()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Target bed not found"));
+
+        if (targetBed.isOccupied()) {
+            throw new RuntimeException("Target bed is already occupied!");
+        }
+
+        targetBed.setOccupied(true);
+
+        if (!oldDepartmentId.equals(targetDepartmentId)) {
+            newDept.setCurrentOccupancy(newDept.getCurrentOccupancy() + 1);
+        }
+
+        departmentRepository.save(newDept);
+
+        // ======================
+        // 3. UPDATE HOSPITALIZATION
+        // ======================
+        hosp.setDepartmentId(targetDepartmentId);
+        hosp.setBedNumber(targetBedNumber);
+
+        // ======================
+        // 4. LOG REPORT (IMPORTANT FIX JPA)
+        // ======================
+        Report report = new Report();
+        report.setId(UUID.randomUUID().toString());
+        report.setReportDate(LocalDateTime.now());
+        report.setDiagnosis("SYSTEM TRANSFER");
+        report.setNotes("Transferred from Bed " + oldBedNumber + " to " + targetBedNumber);
+        report.setHospitalization(hosp);
+
+        if (hosp.getReports() == null) {
+            hosp.setReports(new ArrayList<>());
+        }
+
+        hosp.getReports().add(report);
+
+        return hospitalizationRepository.save(hosp);
+    }
     public List<Hospitalization> searchAndSortHospitalizations(
             String patientId,
             String departmentId,
@@ -51,159 +217,161 @@ public class HospitalizationService {
             String sortBy,
             String sortDir) {
 
-        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Hospitalization> query = cb.createQuery(Hospitalization.class);
-        Root<Hospitalization> root = query.from(Hospitalization.class);
+        List<Hospitalization> hospitalizations = hospitalizationRepository.findAll();
 
-        List<Predicate> predicates = new ArrayList<>();
-
-        // 1. Filtres dynamiques
-        if (patientId != null && !patientId.trim().isEmpty()) {
-            predicates.add(cb.like(cb.lower(root.get("patientId")), "%" + patientId.toLowerCase() + "%"));
-        }
-        if (departmentId != null && !departmentId.trim().isEmpty()) {
-            predicates.add(cb.equal(root.get("departmentId"), departmentId));
-        }
-        if (status != null && !status.trim().isEmpty()) {
-            predicates.add(cb.equal(root.get("status"), status));
-        }
-
-        if (!predicates.isEmpty()) {
-            query.where(cb.and(predicates.toArray(new Predicate[0])));
-        }
-
-        // 2. Tri dynamique
-        String sortProperty = (sortBy != null && !sortBy.trim().isEmpty()) ? sortBy : "admissionDate";
-        if ("desc".equalsIgnoreCase(sortDir)) {
-            query.orderBy(cb.desc(root.get(sortProperty)));
-        } else {
-            query.orderBy(cb.asc(root.get(sortProperty)));
-        }
-
-        // 3. Exécution
-        TypedQuery<Hospitalization> typedQuery = entityManager.createQuery(query);
-        return typedQuery.getResultList();
+        return hospitalizations.stream()
+                .filter(h -> patientId == null || patientId.isBlank() ||
+                        h.getPatientId().toLowerCase().contains(patientId.toLowerCase()))
+                .filter(h -> departmentId == null || departmentId.isBlank() ||
+                        h.getDepartmentId().equalsIgnoreCase(departmentId))
+                .filter(h -> status == null || status.isBlank() ||
+                        h.getStatus().equalsIgnoreCase(status))
+                .sorted(getHospitalizationComparator(sortBy, sortDir))
+                .collect(Collectors.toList());
     }
 
+    private Comparator<Hospitalization> getHospitalizationComparator(String sortBy, String sortDir) {
+        Comparator<Hospitalization> comparator;
+
+        if ("patientId".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparing(Hospitalization::getPatientId,
+                    Comparator.nullsLast(String::compareToIgnoreCase));
+        } else if ("status".equalsIgnoreCase(sortBy)) {
+            comparator = Comparator.comparing(Hospitalization::getStatus,
+                    Comparator.nullsLast(String::compareToIgnoreCase));
+        } else {
+            comparator = Comparator.comparing(Hospitalization::getAdmissionDate,
+                    Comparator.nullsLast(LocalDateTime::compareTo));
+        }
+
+        return "asc".equalsIgnoreCase(sortDir) ? comparator : comparator.reversed();
+    }
+
+    /* =======================================================
+       📅 PROLONGED STAYS
+    ======================================================= */
     public List<Hospitalization> getProlongedStays() {
         LocalDateTime limitDate = LocalDateTime.now().minusDays(10);
-        return hospitalizationRepository.findByAdmissionDateBeforeAndStatusIgnoreCase(limitDate, "Admitted");
+        return hospitalizationRepository
+                .findByAdmissionDateBeforeAndStatusIgnoreCase(limitDate, "Admitted");
     }
 
+    /* =======================================================
+       🛏 FIND AVAILABLE BEDS
+    ======================================================= */
     public List<Department.Bed> findAvailableBedsInDepartment(String departmentId) {
-        List<Hospitalization> activeHosp = hospitalizationRepository.findByStatus("ACTIVE");
+        List<Hospitalization> activeHosp =
+                hospitalizationRepository.findByDepartmentIdAndStatus(departmentId, "Admitted");
 
-        List<String> occupiedBedNumbers = activeHosp.stream()
+        List<String> occupiedBeds = activeHosp.stream()
                 .map(Hospitalization::getBedNumber)
-                .collect(Collectors.toList());
+                .toList();
 
         Department department = departmentRepository.findById(departmentId)
-                .orElseThrow(() -> new RuntimeException("Département introuvable !"));
+                .orElseThrow(() -> new RuntimeException("Department not found"));
 
         return department.getBeds().stream()
                 .filter(bed -> !bed.isOccupied())
-                .filter(bed -> !occupiedBedNumbers.contains(bed.getBedNumber()))
+                .filter(bed -> !occupiedBeds.contains(bed.getBedNumber()))
                 .collect(Collectors.toList());
     }
 
+    /* =======================================================
+       🏥 ADMIT PATIENT
+    ======================================================= */
     public Hospitalization admitPatient(Hospitalization hospitalization) {
-        Optional<Hospitalization> existingActive = hospitalizationRepository
-                .findByPatientIdAndStatusIgnoreCase(hospitalization.getPatientId(), "Admitted");
 
-        if (existingActive.isPresent()) {
-            throw new RuntimeException("Patient " + hospitalization.getPatientId() + " is already admitted to a bed! Discharge them first.");
-        }
+        hospitalizationRepository
+                .findByPatientIdAndStatusIgnoreCase(
+                        hospitalization.getPatientId(), "Admitted")
+                .ifPresent(h -> {
+                    throw new RuntimeException("Patient already admitted!");
+                });
 
         Department dept = departmentRepository.findById(hospitalization.getDepartmentId())
                 .orElseThrow(() -> new RuntimeException("Department not found"));
 
-        if ("Inactive".equals(dept.getStatus())) {
-            throw new RuntimeException("Cannot admit patient: Department is Inactive.");
-        }
-        if (dept.getCurrentOccupancy() >= dept.getTotalCapacity()) {
-            throw new RuntimeException("Cannot admit patient: Department is Full!");
+        if ("Inactive".equalsIgnoreCase(dept.getStatus())) {
+            throw new RuntimeException("Department is inactive.");
         }
 
+        if (dept.getCurrentOccupancy() >= dept.getTotalCapacity()) {
+            throw new RuntimeException("Department is full.");
+        }
+
+        Department.Bed bed = dept.getBeds().stream()
+                .filter(b -> b.getBedNumber().equals(hospitalization.getBedNumber()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Bed not found"));
+
+        if (bed.isOccupied()) {
+            throw new RuntimeException("Bed already occupied.");
+        }
+
+        bed.setOccupied(true);
         dept.setCurrentOccupancy(dept.getCurrentOccupancy() + 1);
         departmentRepository.save(dept);
 
         hospitalization.setAdmissionDate(LocalDateTime.now());
         hospitalization.setStatus("Admitted");
+        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "ADMISSION:" + hospitalization.getId());
         return hospitalizationRepository.save(hospitalization);
     }
 
+    /* =======================================================
+       🚪 DISCHARGE PATIENT
+    ======================================================= */
     public Hospitalization dischargePatient(String hospitalizationId) {
+
         Hospitalization hosp = hospitalizationRepository.findById(hospitalizationId)
-                .orElseThrow(() -> new RuntimeException("Hospitalization not found with ID: " + hospitalizationId));
+                .orElseThrow(() -> new RuntimeException("Hospitalization not found"));
 
         if ("Discharged".equalsIgnoreCase(hosp.getStatus())) {
             return hosp;
         }
 
-        if (hosp.getDepartmentId() != null) {
-            departmentRepository.findById(hosp.getDepartmentId()).ifPresent(dept -> {
-                if (dept.getCurrentOccupancy() > 0) {
-                    dept.setCurrentOccupancy(dept.getCurrentOccupancy() - 1);
-                    departmentRepository.save(dept);
-                }
-            });
+        Department dept = departmentRepository.findById(hosp.getDepartmentId())
+                .orElseThrow(() -> new RuntimeException("Department not found"));
+
+        dept.getBeds().stream()
+                .filter(b -> b.getBedNumber().equals(hosp.getBedNumber()))
+                .findFirst()
+                .ifPresent(b -> b.setOccupied(false));
+
+        if (dept.getCurrentOccupancy() > 0) {
+            dept.setCurrentOccupancy(dept.getCurrentOccupancy() - 1);
         }
+
+        departmentRepository.save(dept);
 
         hosp.setDischargeDate(LocalDateTime.now());
         hosp.setStatus("Discharged");
 
-        // On calcule et on assigne à la propriété @Transient
         if (hosp.getAdmissionDate() != null) {
             long days = ChronoUnit.DAYS.between(
                     hosp.getAdmissionDate().toLocalDate(),
-                    hosp.getDischargeDate().toLocalDate()
-            );
-            hosp.setTotalStayDays(days == 0 ? 1 : days);
+                    hosp.getDischargeDate().toLocalDate());
+            hosp.setTotalStayDays(days <= 0 ? 1 : days);
         }
 
-        if (rabbitTemplate != null) {
-            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, hospitalizationId);
-            System.out.println("Message envoyé à RabbitMQ : Sortie du patient/hospitalisation ID " + hospitalizationId);
-        }
+        rabbitTemplate.convertAndSend(
+                RabbitMQConfig.EXCHANGE,
+                RabbitMQConfig.ROUTING_KEY,
+                hosp.getId());
 
         return hospitalizationRepository.save(hosp);
     }
 
-    // 🌟 ADAPTÉ POUR JPA : Lien bidirectionnel avec l'entité Report
-    public Hospitalization addReport(String id, Report report) {
-        Hospitalization h = hospitalizationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Hospitalization not found"));
+    /* =======================================================
+       📄 REPORT MANAGEMENT
+    ======================================================= */
 
-        if (h.getReports() == null) {
-            h.setReports(new ArrayList<>());
-        }
 
-        if (report.getReportDate() == null) report.setReportDate(LocalDateTime.now());
 
-        // On lie le rapport à l'hospitalisation (Clé étrangère JPA)
-        report.setHospitalization(h);
 
-        h.getReports().add(report);
-        return hospitalizationRepository.save(h);
-    }
-
-    public Hospitalization updateReport(String hospitalizationId, String reportId, Report updatedReport) {
-        Hospitalization hosp = getHospitalizationById(hospitalizationId);
-
-        if (hosp.getReports() != null) {
-            for (Report r : hosp.getReports()) {
-                if (r.getId().equals(reportId)) {
-                    r.setDiagnosis(updatedReport.getDiagnosis());
-                    r.setTreatmentsPerformed(updatedReport.getTreatmentsPerformed());
-                    r.setProcedures(updatedReport.getProcedures());
-                    r.setNotes(updatedReport.getNotes());
-                    break;
-                }
-            }
-        }
-        return hospitalizationRepository.save(hosp);
-    }
-
+    /* =======================================================
+       📊 BASIC CRUD
+    ======================================================= */
     public List<Hospitalization> getAllHospitalizations() {
         return hospitalizationRepository.findAll();
     }
@@ -213,32 +381,8 @@ public class HospitalizationService {
     }
 
     public Optional<Hospitalization> getActiveByPatientId(String patientId) {
-        return hospitalizationRepository.findByPatientIdAndStatus(patientId, "ADMITTED");
-    }
-
-    public List<String> getOccupiedBeds(String departmentId) {
-        List<Hospitalization> active = hospitalizationRepository.findByDepartmentIdAndStatus(departmentId, "Admitted");
-        return active.stream()
-                .map(Hospitalization::getBedNumber)
-                .toList();
-    }
-
-    public void deleteHospitalization(String id) {
-        Hospitalization hosp = hospitalizationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Hospitalization not found with id: " + id));
-
-        if ("Admitted".equalsIgnoreCase(hosp.getStatus())) {
-            if (hosp.getDepartmentId() != null) {
-                departmentRepository.findById(hosp.getDepartmentId()).ifPresent(dept -> {
-                    if (dept.getCurrentOccupancy() > 0) {
-                        dept.setCurrentOccupancy(dept.getCurrentOccupancy() - 1);
-                        departmentRepository.save(dept);
-                    }
-                });
-            }
-        }
-
-        hospitalizationRepository.delete(hosp);
+        return hospitalizationRepository
+                .findByPatientIdAndStatus(patientId, "Admitted");
     }
 
     public Hospitalization getHospitalizationById(String id) {
@@ -246,70 +390,118 @@ public class HospitalizationService {
                 .orElseThrow(() -> new RuntimeException("Hospitalization not found"));
     }
 
-    public Hospitalization updateHospitalization(String id, Hospitalization updatedData) {
-        Hospitalization existing = getHospitalizationById(id);
-        existing.setPatientId(updatedData.getPatientId());
-        existing.setReason(updatedData.getReason());
-        return hospitalizationRepository.save(existing);
-    }
-
+    /* =======================================================
+       📊 STATISTICS
+    ======================================================= */
     public HospitalizationStats getStatistics() {
         List<Hospitalization> all = hospitalizationRepository.findAll();
 
         long total = all.size();
-        long active = all.stream().filter(h -> "ADMITTED".equalsIgnoreCase(h.getStatus())).count();
-        long discharged = all.stream().filter(h -> "DISCHARGED".equalsIgnoreCase(h.getStatus())).count();
+        long active = all.stream()
+                .filter(h -> "Admitted".equalsIgnoreCase(h.getStatus()))
+                .count();
+        long discharged = all.stream()
+                .filter(h -> "Discharged".equalsIgnoreCase(h.getStatus()))
+                .count();
 
-        // Recalcul en direct des jours de séjour car le champ est @Transient en BDD
         double avgStay = all.stream()
-                .filter(h -> h.getAdmissionDate() != null && h.getDischargeDate() != null)
-                .mapToLong(h -> {
-                    long days = ChronoUnit.DAYS.between(h.getAdmissionDate().toLocalDate(), h.getDischargeDate().toLocalDate());
-                    return days == 0 ? 1 : days;
-                })
+                .filter(h -> h.getTotalStayDays() != null)
+                .mapToLong(Hospitalization::getTotalStayDays)
                 .average()
                 .orElse(0.0);
 
         Map<String, Long> causesMap = all.stream()
-                .filter(h -> h.getReason() != null && !h.getReason().trim().isEmpty())
+                .filter(h -> h.getReason() != null)
                 .collect(Collectors.groupingBy(
-                        h -> h.getReason().trim().toLowerCase(),
-                        Collectors.counting()
-                ));
+                        h -> h.getReason().toLowerCase(),
+                        Collectors.counting()));
 
-        List<HospitalizationStats.CauseStat> topCauses = causesMap.entrySet().stream()
+        List<HospitalizationStats.CauseStat> topCauses = causesMap.entrySet()
+                .stream()
                 .map(e -> new HospitalizationStats.CauseStat(e.getKey(), e.getValue()))
                 .sorted((a, b) -> Long.compare(b.getCount(), a.getCount()))
                 .limit(5)
-                .collect(Collectors.toList());
+                .toList();
 
-        double roundedAvg = Math.round(avgStay * 10.0) / 10.0;
-
-        Map<String, Long> deptIdMap = all.stream()
-                .filter(h -> h.getDepartmentId() != null && !h.getDepartmentId().isEmpty())
+        Map<String, Long> deptMap = all.stream()
+                .filter(h -> h.getDepartmentId() != null)
                 .collect(Collectors.groupingBy(
                         Hospitalization::getDepartmentId,
-                        Collectors.counting()
-                ));
+                        Collectors.counting()));
 
-        List<HospitalizationStats.DepartmentStat> topDepartments = deptIdMap.entrySet().stream()
-                .map(e -> {
-                    String departmentId = e.getKey();
-                    long count = e.getValue();
-                    String departmentName = "Unknown";
+        List<HospitalizationStats.DepartmentStat> topDepartments =
+                deptMap.entrySet().stream()
+                        .map(e -> {
+                            String name = departmentRepository.findById(e.getKey())
+                                    .map(Department::getName)
+                                    .orElse("Unknown");
+                            return new HospitalizationStats.DepartmentStat(name, e.getValue());
+                        })
+                        .sorted((a, b) -> Long.compare(b.getCount(), a.getCount()))
+                        .toList();
 
-                    try {
-                        Department dept = departmentRepository.findById(departmentId).orElse(null);
-                        if (dept != null) { departmentName = dept.getName(); }
-                    } catch (Exception ex) {
-                        System.err.println("Erreur récupération nom département");
-                    }
+        return new HospitalizationStats(
+                total,
+                active,
+                discharged,
+                Math.round(avgStay * 10.0) / 10.0,
+                topCauses,
+                topDepartments
+        );
+    }
 
-                    return new HospitalizationStats.DepartmentStat(departmentName, count);
-                })
-                .sorted((a, b) -> Long.compare(b.getCount(), a.getCount()))
-                .collect(Collectors.toList());
+    /* =======================================================
+       📄 DTO
+    ======================================================= */
+    public HospitalizationDTO getHospitalizationDTO(String id) {
+        Hospitalization hosp = getHospitalizationById(id);
 
-        return new HospitalizationStats(total, active, discharged, roundedAvg, topCauses, topDepartments);
+        HospitalizationDTO dto = new HospitalizationDTO();
+        dto.setId(hosp.getId());
+        dto.setPatientId(hosp.getPatientId());
+        dto.setDepartmentId(hosp.getDepartmentId());
+        dto.setBedNumber(hosp.getBedNumber());
+        dto.setReason(hosp.getReason());
+        dto.setStatus(hosp.getStatus());
+        dto.setAdmissionDate(hosp.getAdmissionDate());
+
+        departmentRepository.findById(hosp.getDepartmentId())
+                .ifPresent(dept -> dto.setDepartmentName(dept.getName()));
+
+        return dto;
+    }
+
+    /* =======================================================
+       🔄 TIMELINE
+    ======================================================= */
+    public List<ClinicalTimelineEventDTO> getTimeline(String hospitalizationId) {
+        Hospitalization hosp = getHospitalizationById(hospitalizationId);
+        List<ClinicalTimelineEventDTO> timeline = new ArrayList<>();
+
+        timeline.add(new ClinicalTimelineEventDTO(
+                hosp.getAdmissionDate(),
+                "ADMISSION",
+                "Patient Admitted",
+                "Reason: " + hosp.getReason(),
+                null,
+                null
+        ));
+
+
+
+
+        if (hosp.getDischargeDate() != null) {
+            timeline.add(new ClinicalTimelineEventDTO(
+                    hosp.getDischargeDate(),
+                    "DISCHARGE",
+                    "Patient Discharged",
+                    "Status: Completed",
+                    null,
+                    null
+            ));
+        }
+
+        timeline.sort((e1, e2) -> e2.getTimestamp().compareTo(e1.getTimestamp()));
+        return timeline;
     }
 }

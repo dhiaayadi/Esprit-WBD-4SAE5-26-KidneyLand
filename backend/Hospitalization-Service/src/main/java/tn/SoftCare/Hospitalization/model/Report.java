@@ -1,19 +1,20 @@
 package tn.SoftCare.Hospitalization.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Data;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Data
+@Getter
+@Setter
+@ToString(exclude = "hospitalization") // Empêche la boucle infinie
 @Entity
-@Table(name = "reports")
-@EntityListeners(AuditingEntityListener.class)
 public class Report {
 
     @Id
@@ -21,31 +22,24 @@ public class Report {
     private String id;
 
     private LocalDateTime reportDate;
+
     private String diagnosis;
+
     private String notes;
-
-    @ElementCollection
-    @CollectionTable(name = "report_treatments", joinColumns = @JoinColumn(name = "report_id"))
-    @Column(name = "treatment")
-    private List<String> treatmentsPerformed;
-
-    @ElementCollection
-    @CollectionTable(name = "report_procedures", joinColumns = @JoinColumn(name = "report_id"))
-    @Column(name = "procedure_name")
-    private List<String> procedures;
 
     private String createdByUserId;
 
-    @CreatedDate
-    @Column(updatable = false)
-    private LocalDateTime createdAt;
+    // ❌ PAS ElementCollection dans ton cas (option simple)
+    @ElementCollection
+    private List<String> procedures;
 
-    @LastModifiedDate
-    private LocalDateTime updatedAt;
+    @ElementCollection
+    private List<String> treatmentsPerformed;
 
-    // Lien de retour vers Hospitalization
-    @ManyToOne(fetch = FetchType.LAZY)
+    // 🔥 RELATION IMPORTANTE
+    @ManyToOne
     @JoinColumn(name = "hospitalization_id")
-    @JsonIgnore // Évite les boucles infinies quand on transforme l'objet en JSON
+    @JsonManagedReference
+    @JsonIgnore
     private Hospitalization hospitalization;
 }

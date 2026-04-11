@@ -1,0 +1,74 @@
+/* Animation du cœur qui bat */
+.heart-beat {
+  animation: beat 1s infinite;
+  transform-origin: center;
+}
+
+@keyframes beat {
+  0% { transform: scale(1); }
+  15% { transform: scale(1.3); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.3); }
+  60% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+
+/* Pastille verte clignotante en haut à droite */
+.pulse-dot {
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
+/* Ajustements pour les widgets (si vous n'avez pas déjà ces classes dans votre template) */
+.dash-widget {
+  background-color: #fff;
+  border-radius: 4px;
+  margin-bottom: 30px;
+  padding: 20px;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dash-widget-bg1, .dash-widget-bg2 {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  background: #f8f9fa;
+}
+/* Animation du cœur qui bat en fonction du rythme cardiaque */
+.heart-beat {
+  animation: beat 1s infinite;
+  transform-origin: center;
+  display: inline-block;
+}
+
+@keyframes beat {
+  0% { transform: scale(1); }
+  15% { transform: scale(1.3); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.3); }
+  60% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+
+/* Clignotement de la pastille de connexion Live */
+.pulse-dot {
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+

@@ -1,26 +1,62 @@
 server:
-  port: 8080
+  port: 8087
 
 spring:
   application:
     name: gateway-service
   config:
-    # On lui indique o\u00F9 est le Config Server
-    import: optional:configserver:http://localhost:8888
+    import: optional:configserver:http://localhost:8888/
   cloud:
     gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      httpclient:
+        connect-timeout: 60000
+        response-timeout: 60s
+        pool:
+          max-idle-time: 5000
+          max-life-time: 60000
+
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:4200"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
       routes:
-        # ----------------------------------------------------
-        # ROUTE 1 : Vers ton microservice Hospitalization
-        # ----------------------------------------------------
-        - id: route-hospitalization
-          # CORRECTION ICI : Le nom exact affich\u00E9 dans ton tableau de bord Eureka
-          uri: lb://HOSPITALIZATION-SERVICE
+        - id: hospitalization-service
+          uri: lb://hospitalization-service
           predicates:
-            # Toutes les requ\u00EAtes qui commencent par /hospitalization iront vers ce service
-            - Path=/hospitalizations/** # CORRECTION ICI : "eureka" doit \u00EAtre \u00E0 la racine, tout \u00E0 gauche !
-eureka:
-  client:
-    serviceUrl:
-      # On lui indique o\u00F9 est l'annuaire Eureka
-      defaultZone: http://localhost:8761/eureka/
+            - Path=/hospitalizations/**, /departments/**
+          # Supprimez ou commentez les filtres
+          # filters:
+          #   - name: CircuitBreaker
+          #     args:
+          #       name: hospitalizationService
+          #       fallbackUri: forward:/fallback
+
+        - id: clinical-monitoring-service
+          uri: lb://clinical-monitoring-service
+          predicates:
+            - Path=/clinical-monitoring/**
+          # filters:
+          #   - name: CircuitBreaker
+          #     args:
+          #       name: clinicalService
+          #       fallbackUri: forward:/fallback
+
+        - id: clinical-websocket
+          uri: lb:ws://clinical-monitoring-service
+          predicates:
+            - Path=/ws-monitoring/**

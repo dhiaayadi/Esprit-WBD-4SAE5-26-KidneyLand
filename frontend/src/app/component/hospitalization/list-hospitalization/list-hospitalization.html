@@ -1,0 +1,370 @@
+  <div class="page-wrapper">
+    <div class="content container-fluid">
+
+      <div class="page-header mb-4">
+        <div class="row align-items-center">
+          <div class="col-sm-12">
+            <ul class="breadcrumb">
+              <li class="breadcrumb-item"><a href="javascript:;" class="text-decoration-none">Hospitalization</a></li>
+              <li class="breadcrumb-item"><i class="feather-chevron-right"></i></li>
+              <li class="breadcrumb-item active">Admission List</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label text-muted fw-bold small text-uppercase">Patient ID</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white"><i class="fa fa-user"></i></span>
+                <input type="text" class="form-control border-start-0 ps-0" placeholder="e.g. PAT-001"
+                       [(ngModel)]="searchFilters.patientId" (keyup.enter)="applyFilters()">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label text-muted fw-bold small text-uppercase">Department</label>
+              <select class="form-select" [(ngModel)]="searchFilters.departmentId" (change)="applyFilters()">
+                <option value="">All Departments</option>
+                <option *ngFor="let d of departmentsList" [value]="d.id || d._id">{{ d.name }}</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label text-muted fw-bold small text-uppercase">Status</label>
+              <select class="form-select" [(ngModel)]="searchFilters.status" (change)="applyFilters()">
+                <option value="">All Statuses</option>
+                <option value="Admitted">Admitted</option>
+                <option value="Discharged">Discharged</option>
+              </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <button class="btn btn-primary flex-fill shadow-sm" (click)="applyFilters()">
+                <i class="fa fa-search me-1"></i> Search
+              </button>
+              <button class="btn btn-light flex-fill shadow-sm border" (click)="resetFilters()">
+                <i class="fa fa-rotate-left me-1"></i> Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-sm-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+
+              <div class="p-4 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <h4 class="mb-0 fw-bold text-dark">Hospitalization List</h4>
+                <div class="d-flex gap-2 flex-wrap">
+                  <button class="btn btn-outline-secondary" (click)="fetchHospitalizations()" title="Refresh Data">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                  </button>
+                  <button class="btn" [ngClass]="isShowingProlonged ? 'btn-warning' : 'btn-outline-warning'" (click)="toggleProlongedStays()">
+                    <i class="fa-solid fa-clock me-1"></i>
+                    {{ isShowingProlonged ? 'Show All Admissions' : 'Prolonged Stays (>10 days)' }}
+                  </button>
+
+                  <button class="btn btn-primary shadow-sm" (click)="openModal('add')">
+                    <i class="fa-solid fa-plus me-1"></i> New Admission
+                  </button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light text-muted">
+                  <tr>
+                    <th (click)="onSort('patientId')" role="button" class="py-3 px-4">
+                      Patient ID
+                      <i class="fa ms-1" [ngClass]="{'fa-sort-up text-primary': searchFilters.sortBy === 'patientId' && searchFilters.sortDir === 'asc', 'fa-sort-down text-primary': searchFilters.sortBy === 'patientId' && searchFilters.sortDir === 'desc', 'fa-sort opacity-25': searchFilters.sortBy !== 'patientId'}"></i>
+                    </th>
+                    <th (click)="onSort('departmentId')" role="button" class="py-3">
+                      Department
+                      <i class="fa ms-1" [ngClass]="{'fa-sort-up text-primary': searchFilters.sortBy === 'departmentId' && searchFilters.sortDir === 'asc', 'fa-sort-down text-primary': searchFilters.sortBy === 'departmentId' && searchFilters.sortDir === 'desc', 'fa-sort opacity-25': searchFilters.sortBy !== 'departmentId'}"></i>
+                    </th>
+                    <th (click)="onSort('bedNumber')" role="button" class="py-3">
+                      Bed Number
+                      <i class="fa ms-1" [ngClass]="{'fa-sort-up text-primary': searchFilters.sortBy === 'bedNumber' && searchFilters.sortDir === 'asc', 'fa-sort-down text-primary': searchFilters.sortBy === 'bedNumber' && searchFilters.sortDir === 'desc', 'fa-sort opacity-25': searchFilters.sortBy !== 'bedNumber'}"></i>
+                    </th>
+                    <th (click)="onSort('status')" role="button" class="py-3">
+                      Status
+                      <i class="fa ms-1" [ngClass]="{'fa-sort-up text-primary': searchFilters.sortBy === 'status' && searchFilters.sortDir === 'asc', 'fa-sort-down text-primary': searchFilters.sortBy === 'status' && searchFilters.sortDir === 'desc', 'fa-sort opacity-25': searchFilters.sortBy !== 'status'}"></i>
+                    </th>
+                    <th class="text-end py-3 px-4">Action</th>
+                  </tr>
+                  </thead>
+                  <tbody>
+                  <tr *ngFor="let hosp of hospitalizations">
+                    <td class="px-4 fw-bold text-primary">{{ hosp.patientId }}</td>
+                    <td>{{ getDepartmentName(hosp.departmentId) }}</td>
+                    <td><span class="badge bg-light text-dark border"><i class="fa-solid fa-bed me-1"></i> {{ hosp.bedNumber }}</span></td>
+                    <td>
+                        <span class="badge rounded-pill px-3 py-2"
+                              [ngClass]="{
+                                  'bg-success-transparent text-success border border-success': hosp.status === 'Admitted',
+                                  'bg-danger-transparent text-danger border border-danger': hosp.status === 'Discharged'
+                              }">
+                          <i class="fa-solid fa-circle text-xs me-1" style="font-size: 8px; vertical-align: middle;"></i>
+                          {{ hosp.status }}
+                        </span>
+                    </td>
+                    <td class="text-end px-4">
+                      <div class="dropdown">
+                        <button class="btn btn-sm btn-light border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                          <i class="fa fa-ellipsis-v text-muted"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                          <li><a class="dropdown-item" href="javascript:;" (click)="openModal('edit', hosp)"><i class="fa-solid fa-pen-to-square me-2 text-primary"></i> Edit</a></li>
+                          <li *ngIf="hosp.status !== 'Discharged'"><hr class="dropdown-divider"></li>
+                          <li *ngIf="hosp.status !== 'Discharged'"><a class="dropdown-item fw-bold text-success" href="javascript:;" (click)="onDischarge(hosp.id)"><i class="fa-solid fa-right-from-bracket me-2"></i> Discharge</a></li>
+                          <li><hr class="dropdown-divider"></li>
+                          <li><a class="dropdown-item text-danger" href="javascript:;" (click)="onDelete(hosp.id)"><i class="fa fa-trash-alt me-2"></i> Delete</a></li>
+                        </ul>
+                      </div>
+                    </td>
+                  </tr>
+                  </tbody>
+                </table>
+
+                <div *ngIf="hospitalizations.length === 0" class="text-center py-5">
+                  <i class="fa-regular fa-folder-open fa-3x text-muted mb-3 opacity-50"></i>
+                  <h5 class="text-muted">No admissions found</h5>
+                  <p class="text-muted small">Try adjusting your search filters or add a new admission.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" [class.show]="isModalOpen" [style.display]="isModalOpen ? 'block' : 'none'" [style.background-color]="isModalOpen ? 'rgba(0,0,0,0.5)' : 'transparent'" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-light border-bottom-0">
+          <h5 class="modal-title fw-bold">
+            <i class="fa-solid" [ngClass]="modalMode === 'add' ? 'fa-hospital-user text-primary' : 'fa-pen-to-square text-primary'"></i>
+            {{ modalMode === 'add' ? 'New Admission' : 'Edit Admission' }}
+          </h5>
+          <button type="button" class="btn-close" (click)="closeModal()"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Patient ID <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="patientId" [(ngModel)]="currentHosp.patientId" placeholder="e.g. PAT-001">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Department <span class="text-danger">*</span></label>
+                <select class="form-select" name="departmentId" [(ngModel)]="currentHosp.departmentId" (ngModelChange)="onDepartmentChange($event)">
+                  <option value="" disabled selected>Select a Department</option>
+                  <option *ngFor="let d of departmentsList" [value]="d.id || d._id">{{ d.name }}</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Bed Number <span class="text-danger">*</span></label>
+                <select class="form-select" name="bedNumber" [(ngModel)]="currentHosp.bedNumber" [disabled]="!currentHosp.departmentId">
+                  <option value="" disabled selected>Select a Bed</option>
+                  <option *ngFor="let bed of availableBeds" [value]="bed.bedNumber">Bed N° {{ bed.bedNumber }}</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold">Status <span class="text-danger">*</span></label>
+                <select class="form-select" name="status" [(ngModel)]="currentHosp.status">
+                  <option value="Admitted">Admitted</option>
+                  <option value="Discharged">Discharged</option>
+                </select>
+              </div>
+              <div class="col-md-12 mt-4">
+                <label class="form-label fw-bold">Reason for Admission <span class="text-danger">*</span></label>
+                <textarea class="form-control bg-light" name="reason" [(ngModel)]="currentHosp.reason" rows="4" placeholder="Enter the medical reason for admission..."></textarea>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer border-top-0 bg-light">
+          <button type="button" class="btn btn-light border" (click)="closeModal()">Cancel</button>
+          <button type="button" class="btn btn-primary px-4" (click)="saveHospitalization()">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" [class.show]="isDetailsModalOpen" [style.display]="isDetailsModalOpen ? 'block' : 'none'" [style.background-color]="isDetailsModalOpen ? 'rgba(0,0,0,0.5)' : 'transparent'" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg">
+        <div *ngIf="selectedHospitalizationDetails">
+          <div class="modal-header bg-primary text-white border-bottom-0">
+            <h4 class="modal-title mb-0">
+              <i class="fa-solid fa-address-card me-2"></i> Patient Dossier : <span class="fw-bold">{{ selectedHospitalizationDetails.patientId }}</span>
+            </h4>
+            <button type="button" class="btn-close btn-close-white" (click)="closeDetailsModal()"></button>
+          </div>
+          <div class="modal-body p-4 bg-light">
+            <div class="row g-3 mb-4">
+              <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body text-center">
+                    <h6 class="text-muted text-uppercase small">Department</h6>
+                    <p class="h5 mb-0 fw-bold text-dark">{{ getDepartmentName(selectedHospitalizationDetails.departmentId) }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body text-center">
+                    <h6 class="text-muted text-uppercase small">Bed</h6>
+                    <p class="h5 mb-0 fw-bold text-info"><i class="fa-solid fa-bed me-1"></i> {{ selectedHospitalizationDetails.bedNumber }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body text-center">
+                    <h6 class="text-muted text-uppercase small">Status</h6>
+                    <p class="h5 mb-0 fw-bold text-success"><i class="fa-solid fa-check-circle me-1"></i> {{ selectedHospitalizationDetails.status }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body text-center">
+                    <h6 class="text-muted text-uppercase small">Admission Date</h6>
+                    <p class="h5 mb-0 fw-bold text-dark"><i class="fa-regular fa-calendar me-1"></i> {{ selectedHospitalizationDetails.admissionDate | date:'dd/MM/yyyy' }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+              <h5 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-notes-medical me-2"></i>Medical Reports</h5>
+              <button class="btn btn-primary btn-sm shadow-sm" (click)="openReportModal(selectedHospitalizationDetails.id)">
+                <i class="fa fa-plus me-1"></i> Add Report
+              </button>
+            </div>
+
+            <div *ngIf="selectedHospitalizationDetails.reports?.length === 0" class="alert alert-light border text-center text-muted">
+              No medical reports filed yet.
+            </div>
+
+            <div class="card mb-3 shadow-sm border-0 border-start border-primary border-4" *ngFor="let report of selectedHospitalizationDetails.reports">
+              <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <span class="fw-bold text-muted"><i class="fa-regular fa-clock me-1"></i> {{ report.reportDate | date:'medium' }}</span>
+                <button class="btn btn-sm btn-light border text-primary" (click)="openReportModal(selectedHospitalizationDetails.id, report)">
+                  <i class="fa fa-edit me-1"></i> Edit
+                </button>
+              </div>
+              <div class="card-body">
+                <h5 class="text-dark fw-bold mb-3">Diagnosis: <span class="text-primary">{{ report.diagnosis }}</span></h5>
+                <div class="mb-2">
+                  <h6 class="fw-bold text-muted small text-uppercase">Treatments Performed</h6>
+                  <p class="bg-light p-2 rounded">{{ report.treatmentsPerformed }}</p>
+                </div>
+                <div *ngIf="report.notes">
+                  <h6 class="fw-bold text-muted small text-uppercase mt-3">Physician Notes</h6>
+                  <p class="text-dark">{{ report.notes }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" [class.show]="isReportModalOpen" [style.display]="isReportModalOpen ? 'block' : 'none'" [style.background-color]="isReportModalOpen ? 'rgba(0,0,0,0.6)' : 'transparent'" tabindex="-1" style="z-index: 1070;">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-light border-bottom-0">
+          <h5 class="modal-title fw-bold">
+            <i class="fa-solid fa-file-medical text-primary me-2"></i>
+            {{ currentReportIdToEdit ? 'Edit Clinical Report' : 'New Clinical Report' }}
+          </h5>
+          <button type="button" class="btn-close" (click)="closeReportModal()"></button>
+        </div>
+        <div class="modal-body p-4">
+          <form [formGroup]="reportForm">
+            <div class="mb-3">
+              <label class="form-label fw-bold">Diagnosis</label>
+              <input class="form-control" type="text" formControlName="diagnosis" placeholder="Primary condition...">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">Treatments</label>
+              <textarea class="form-control bg-light" formControlName="treatmentsPerformed" rows="3" placeholder="Medications, procedures..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">Notes</label>
+              <textarea class="form-control bg-light" formControlName="notes" rows="3" placeholder="Observations, next steps..."></textarea>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer border-top-0 bg-light">
+          <button class="btn btn-light border" (click)="closeReportModal()">Cancel</button>
+          <button class="btn btn-primary px-4" (click)="saveReport()">
+            <i class="fa-solid fa-check me-1"></i> Save Report
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" [class.show]="isDeterioratingModalOpen" [style.display]="isDeterioratingModalOpen ? 'block' : 'none'" [style.background-color]="isDeterioratingModalOpen ? 'rgba(0,0,0,0.85)' : 'transparent'" tabindex="-1" style="z-index: 9999;">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+        <div class="modal-header bg-danger text-white py-3">
+          <h4 class="modal-title mb-0 fw-bold d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation fa-beat-fade me-3"></i>
+            URGENT: Rapid Deterioration Alert
+          </h4>
+          <button type="button" class="btn-close btn-close-white" (click)="closeDeterioratingModal()"></button>
+        </div>
+        <div class="modal-body p-0">
+
+          <div *ngIf="deterioratingPatients.length > 0">
+            <div class="p-4 bg-danger bg-opacity-10">
+              <p class="text-danger fw-bold mb-0">The following patients require immediate clinical attention based on automated scans.</p>
+            </div>
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+              <tr>
+                <th class="ps-4">Patient ID</th>
+                <th>Critical Alerts (Last 24h)</th>
+                <th class="text-end pe-4">Action</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr *ngFor="let p of deterioratingPatients">
+                <td class="ps-4 fw-bold text-dark">{{ p.id }}</td>
+                <td><span class="badge bg-danger rounded-pill px-3 py-2 fs-6 shadow-sm">{{ p.totalAlerts }} Alerts</span></td>
+                <td class="text-end pe-4">
+                  <a [routerLink]="['/monitoring', p.id]" class="btn btn-danger btn-sm fw-bold shadow-sm" (click)="closeDeterioratingModal()">
+                    <i class="fa-solid fa-heart-pulse me-1"></i> View Monitor
+                  </a>
+                </td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div *ngIf="deterioratingPatients.length === 0" class="text-center py-5 bg-white">
+            <div class="text-success mb-3">
+              <i class="fa-solid fa-shield-check fa-4x opacity-75"></i>
+            </div>
+            <h4 class="text-success fw-bold">All Patients Stable</h4>
+            <p class="text-muted mb-0">No rapid deterioration patterns detected in the current ward.</p>
+          </div>
+
+        </div>
+        <div class="modal-footer bg-light border-top-0">
+          <button type="button" class="btn btn-secondary px-4" (click)="closeDeterioratingModal()">Acknowledge & Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
