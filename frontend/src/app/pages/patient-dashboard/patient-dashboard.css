@@ -1,0 +1,21 @@
+/* Personnalisation du bouton et des inputs pour coller à ton design */
+.custom-btn {
+    background-color: #00D0A1; /* La couleur de ta courbe sur l'image */
+    border: none;
+    border-radius: 25px; /* Bouton arrondi */
+    box-shadow: 0 4px 6px rgba(0, 208, 161, 0.2);
+}
+
+.custom-btn:hover {
+    background-color: #00b38a;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #00D0A1;
+    box-shadow: 0 0 0 0.25rem rgba(0, 208, 161, 0.25);
+}
+
+.nav-pills .nav-link.active {
+    background-color: #00D0A1;
+    border-radius: 20px;
+}

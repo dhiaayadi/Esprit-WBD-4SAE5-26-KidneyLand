@@ -1,0 +1,88 @@
+/* patient-list.css */
+
+/* Style professionnel pour le modal de création/édition */
+.modal-xl {
+    max-width: 1000px; /* Largeur généreuse pour le style PreClinic */
+}
+
+.modal-content {
+    border-radius: 12px;
+    border: none;
+}
+
+.modal-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    border-radius: 12px 12px 0 0;
+    padding: 1.5rem 2rem;
+}
+
+.modal-title {
+    font-weight: 600;
+    color: #2e37a4; /* Couleur bleue PreClinic */
+}
+
+/* Style des champs de formulaire type PreClinic */
+.local-forms {
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.local-forms label {
+    font-size: 14px;
+    color: #333;
+    font-weight: 500;
+    margin-bottom: 8px;
+    display: inline-block;
+}
+
+.local-forms label .text-danger {
+    color: #db0000 !important;
+}
+
+.local-forms .form-control, 
+.local-forms .form-select {
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    padding: 12px 15px;
+    font-size: 14px;
+    color: #555;
+    box-shadow: none;
+    transition: all 0.3s ease;
+}
+
+.local-forms .form-control:focus, 
+.local-forms .form-select:focus {
+    border-color: #2e37a4;
+    box-shadow: 0 0 0 0.2rem rgba(46, 55, 164, 0.1);
+}
+
+/* Boutons radio pour le sexe */
+.gender-radio-group {
+    display: flex;
+    gap: 20px;
+    padding-top: 10px;
+}
+
+.custom-radio {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.custom-radio input[type="radio"] {
+    margin-right: 8px;
+    accent-color: #2e37a4;
+    width: 18px;
+    height: 18px;
+}
+
+/* Section Titre dans le formulaire */
+.form-section-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1b1b1b;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
