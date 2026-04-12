@@ -1,6 +1,6 @@
 # KidneyLand Microservices Architecture
 
-This document describes the full microservices setup: **Discovery (Eureka)**, **Config Server**, **API Gateway** with load balancing, and **multiple instances of Collaboration-Service**.
+This document describes the full microservices setup: **Discovery (Eureka)**, **Config Server**, **API Gateway** with load balancing, **User-Service** (with optional second instance), and **multiple instances of Collaboration-Service**.
 
 ## Architecture Overview
 
@@ -8,48 +8,55 @@ This document describes the full microservices setup: **Discovery (Eureka)**, **
                     +------------------+
                     |   Config Server  |
                     |   (port 8888)    |
+                    |  → Eureka        |
                     +--------+---------+
                              |
           +------------------+------------------+
           |                  |                  |
           v                  v                  v
 +------------------+ +------------------+ +------------------+
-| Discovery        | | Gateway          | | Collaboration    |
-| (Eureka)         | | (port 8080)      | | Instance 1       |
-| (port 8761)      | | Load Balancer    | | (port 8085)      |
+| Discovery        | | Gateway          | | User-Service     |
+| (Eureka)         | | (port 8080)      | | (8081, 8083)     |
+| (port 8761)      | | Load Balancer    | | → Eureka         |
 +------------------+ +------------------+ +------------------+
           ^                  |                  ^
           |                  |                  |
           +------------------+------------------+
                              |
                     +--------+---------+
-                    | Collaboration   |
-                    | Instance 2      |
-                    | (port 8086)     |
-                    +-----------------+
-                             |
-                    +--------+---------+
-                    | Collaboration   |
-                    | Instance 3      |
-                    | (port 8087)     |
-                    +-----------------+
+                    | Collaboration    |
+                    | (8085,8086,8087) |
+                    +------------------+
 ```
+
+All runtime services (Config, Gateway, User, Collaboration) **register with Eureka** so the registry shows **CONFIG-SERVICE**, **GATEWAY-SERVICE**, **USER-SERVICE**, and **COLLABORATION-SERVICE** (Eureka displays application names in uppercase). **Discovery** is the Eureka server itself; it does not appear as a separate “client” application in the same list.
 
 ## Services
 
-| Service | Port | Description |
-|---------|------|-------------|
-| **Config Server** | 8888 | Centralized configuration for all microservices |
-| **Discovery (Eureka)** | 8761 | Service discovery and registration |
-| **API Gateway** | 8080 | Single entry point, routing, load balancing |
-| **Collaboration-Service** | 8085, 8086, 8087 | Multiple instances for high availability |
+| Service | Port(s) | Eureka name | Description |
+|---------|---------|---------------|-------------|
+| **Config Server** | 8888 | CONFIG-SERVICE | Centralized configuration; registers for visibility in the registry |
+| **Discovery (Eureka)** | 8761 | — | Service registry (server) |
+| **API Gateway** | 8080 | GATEWAY-SERVICE | Single entry point; `lb://` routes to User and Collaboration |
+| **User-Service** | 8081 (+8083 2nd instance) | USER-SERVICE | User CRUD; MySQL; load-balanced via gateway `/users/**` |
+| **Collaboration-Service** | 8085, 8086, 8087 | COLLABORATION-SERVICE | Comments & mentions; load-balanced via gateway |
+
+## What you should see in Eureka (http://localhost:8761)
+
+| Application | Typical instances |
+|-------------|---------------------|
+| CONFIG-SERVICE | 1 (port 8888) |
+| GATEWAY-SERVICE | 1 (port 8080) |
+| USER-SERVICE | 1 or 2 (ports 8081 / 8083 when using `user-service-2` in Docker) |
+| COLLABORATION-SERVICE | 3 (ports 8085–8087) |
 
 ## Startup Order
 
-1. **Config Server** – Must start first; other services fetch config from it.
+1. **Config Server** – Must start first; other services fetch config from it. It will retry Eureka registration until Discovery is up.
 2. **Discovery (Eureka)** – Service registry.
 3. **API Gateway** – Registers with Eureka and routes traffic.
-4. **Collaboration-Service** – Run multiple instances (ports 8085, 8086, 8087).
+4. **User-Service** – Needs MySQL (Docker: `mysql` service); registers as `user-service`.
+5. **Collaboration-Service** – Run multiple instances (ports 8085, 8086, 8087).
 
 ## Running the Stack
 
@@ -59,56 +66,51 @@ This document describes the full microservices setup: **Discovery (Eureka)**, **
 .\run-all.ps1
 ```
 
-Starts all services in separate windows. Wait ~60 seconds for full startup.
+Starts MySQL (via Docker when available), then all services in separate windows. Wait ~60 seconds for full startup.
 
-### Option 2: Manual start (recommended for development)
+### Option 2: Docker Compose
+
+```powershell
+docker compose build
+docker compose up -d
+```
+
+### Option 3: Manual start (development)
 
 **Terminal 1 – Config Server**
+
 ```bash
 cd Config-Service
 mvn spring-boot:run
 ```
 
 **Terminal 2 – Discovery**
+
 ```bash
 cd Discovery-Service
 mvn spring-boot:run
 ```
 
 **Terminal 3 – Gateway**
+
 ```bash
 cd Gateway-Service
 mvn spring-boot:run
 ```
 
-**Terminal 4 – Collaboration Instance 1**
+**Terminal 4 – User-Service** (MySQL on `localhost:3307` if using Compose for DB only)
+
+```bash
+cd User-Service
+mvn spring-boot:run
+```
+
+**Terminals 5–7 – Collaboration instances**
+
 ```bash
 cd Collaboration-Service
 mvn spring-boot:run -- -Dspring-boot.run.arguments="--server.port=8085"
-```
-
-**Terminal 5 – Collaboration Instance 2**
-```bash
-cd Collaboration-Service
-mvn spring-boot:run -- -Dspring-boot.run.arguments="--server.port=8086"
-```
-
-**Terminal 6 – Collaboration Instance 3**
-```bash
-cd Collaboration-Service
-mvn spring-boot:run -- -Dspring-boot.run.arguments="--server.port=8087"
-```
-
-### Option 3: Using profiles (Config Server)
-
-Instance-specific configs use profiles (`instance2`, `instance3`):
-
-```bash
-# Instance 2 (port 8086)
-mvn spring-boot:run -Dspring-boot.run.profiles=instance2
-
-# Instance 3 (port 8087)
-mvn spring-boot:run -Dspring-boot.run.profiles=instance3
+# repeat for 8086 and 8087
 ```
 
 ## URLs
@@ -116,24 +118,31 @@ mvn spring-boot:run -Dspring-boot.run.profiles=instance3
 - **Eureka Dashboard**: http://localhost:8761  
 - **Config Server**: http://localhost:8888  
 - **API Gateway**: http://localhost:8080  
-- **Collaboration API (via Gateway)**: http://localhost:8080/collaboration-service/api/...
+- **Users (via Gateway)**: http://localhost:8080/users  
+- **Collaboration (via Gateway)**: http://localhost:8080/collaboration-service/api/...  
+- **phpMyAdmin** (Docker): http://localhost:8084  
 
 ## Load Balancing
 
-The Gateway uses Spring Cloud LoadBalancer with `lb://collaboration-service`. Requests to `/collaboration-service/**` are distributed across all registered instances in a round-robin fashion.
+The Gateway uses Spring Cloud LoadBalancer:
+
+- `lb://collaboration-service` — requests under `/collaboration-service/**` (with `StripPrefix=1`) hit Collaboration instances in round-robin.
+- `lb://user-service` — requests under `/users/**` hit User-Service instances in round-robin.
 
 ## Configuration
 
 - Config files are in `Config-Service/src/main/resources/config-repo/`.
-- Each service has `bootstrap.properties` pointing to the Config Server.
-- Config Server uses the native backend (no Git required for local dev).
+- Services use **bootstrap** (or Config import) pointing at the Config Server.
+- Config Server uses the **native** backend (`classpath:/config-repo`; no Git required for local dev).
 
 ## Adding More Instances
 
-To run another Collaboration-Service instance on a different port:
+**Collaboration**
 
 ```bash
 mvn spring-boot:run -- -Dspring-boot.run.arguments="--server.port=8088"
 ```
 
-It will register with Eureka and be included in load balancing automatically.
+**User-Service** — second instance (Docker Compose already defines `user-service-2` on port 8083).
+
+Any new instance registers with Eureka and is picked up by the gateway automatically.

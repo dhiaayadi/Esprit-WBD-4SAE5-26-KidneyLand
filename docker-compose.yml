@@ -5,7 +5,8 @@ services:
     ports:
       - "8888:8888"
     environment:
-      - SPRING_PROFILES_ACTIVE=native
+      SPRING_PROFILES_ACTIVE: native
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8888/actuator/health || exit 1"]
       interval: 5s
@@ -13,8 +14,10 @@ services:
       retries: 12
       start_period: 90s
     restart: unless-stopped
+    networks:
+      - kidneyland-network
 
-    mysql:
+  mysql:
     image: mysql:8.0
     container_name: mysql-db
     environment:
@@ -24,65 +27,17 @@ services:
       MYSQL_ROOT_PASSWORD: root
     ports:
       - "3307:3306"
-    networks:
-      - kidney-network
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot" ]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
     restart: unless-stopped
-
-
-    user-service:
-    build:
-      context: ./User-Service
-    container_name: user-service
-    ports:
-      - "8081:8081"
-    depends_on:
-      eureka-server:
-        condition: service_healthy
-      config-server:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
     networks:
-      - kidney-network
-    environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=admin
-      - SPRING_JPA_DATABASE-PLATFORM=org.hibernate.dialect.MySQLDialect
+      - kidneyland-network
 
-  user-service-2:
-    build:
-      context: ./User-Service
-    container_name: user-service-2
-    ports:
-      - "8083:8083" # On l'expose sur le port 8083
-    depends_on:
-      eureka-server:
-        condition: service_healthy
-      config-server:
-        condition: service_healthy
-      mysql:
-        condition: service_healthy
-    networks:
-      - kidney-network
-    environment:
-      - SERVER_PORT=8083 # On force Spring Boot à démarrer sur le port 8083 au lieu de 8081
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      - SPRING_DATASOURCE_USERNAME=admin
-      - SPRING_DATASOURCE_PASSWORD=admin
-      - SPRING_JPA_DATABASE-PLATFORM=org.hibernate.dialect.MySQLDialect
-    
-
-    phpmyadmin:
+  phpmyadmin:
     image: phpmyadmin/phpmyadmin
     container_name: phpmyadmin
     environment:
@@ -90,10 +45,12 @@ services:
       PMA_PORT: 3306
     ports:
       - "8084:80"
-    networks:
-      - kidney-network
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   discovery-service:
     build: ./Discovery-Service
@@ -107,6 +64,8 @@ services:
       - SPRING_CLOUD_CONFIG_URI=http://config-service:8888
       - SPRING_PROFILES_ACTIVE=docker
     restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   gateway-service:
     build: ./Gateway-Service
@@ -123,6 +82,57 @@ services:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-service:8761/eureka
       - SPRING_PROFILES_ACTIVE=docker
     restart: unless-stopped
+    networks:
+      - kidneyland-network
+
+  user-service:
+    build: ./User-Service
+    image: kidneyland/user-service:latest
+    container_name: user-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_CLOUD_CONFIG_URI: http://config-service:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
+
+  user-service-2:
+    build: ./User-Service
+    image: kidneyland/user-service:latest
+    container_name: user-service-2
+    ports:
+      - "8083:8083"
+    depends_on:
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_CLOUD_CONFIG_URI: http://config-service:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
+      SERVER_PORT: "8083"
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   collaboration-service-1:
     build: ./Collaboration-Service
@@ -141,6 +151,8 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8085"
     restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   collaboration-service-2:
     build: ./Collaboration-Service
@@ -159,6 +171,8 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8086"
     restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   collaboration-service-3:
     build: ./Collaboration-Service
@@ -177,3 +191,9 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8087"
     restart: unless-stopped
+    networks:
+      - kidneyland-network
+
+networks:
+  kidneyland-network:
+    driver: bridge
