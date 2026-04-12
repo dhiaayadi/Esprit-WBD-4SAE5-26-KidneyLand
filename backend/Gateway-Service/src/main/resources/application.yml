@@ -10,15 +10,21 @@ spring:
           lower-case-service-id: true
       routes:
         # ----------------------------------------------------
-        # ROUTE: Treatment Management Service
+        # ROUTE: Treatment Management Service (Static - for local testing)
         # ----------------------------------------------------
         - id: treatment-service-route
-          # lb:// tells the gateway to find the IP via Eureka
-          uri: lb://TREATMENT-MANAGEMENT-SERVICE
+          uri: http://localhost:8086
           predicates:
-            # Matches your @RequestMapping("/api/treatments")
+            - Path=/TREATMENT-MANAGEMENT-SERVICE/**
+          filters:
+            - StripPrefix=1
+        # ----------------------------------------------------
+        # ROUTE: Treatment via /api/treatments/** (direct path)
+        # ----------------------------------------------------
+        - id: treatment-service-direct
+          uri: http://localhost:8086
+          predicates:
             - Path=/api/treatments/**
-
         # ----------------------------------------------------
         # ROUTE: Patient Service (Example)
         # ----------------------------------------------------
