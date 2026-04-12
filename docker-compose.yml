@@ -150,6 +150,8 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8085"
+    volumes:
+      - collaboration-h2-data:/data/h2
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -170,6 +172,8 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8086"
+    volumes:
+      - collaboration-h2-data:/data/h2
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -190,6 +194,8 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8087"
+    volumes:
+      - collaboration-h2-data:/data/h2
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -213,6 +219,27 @@ services:
     restart: unless-stopped
     networks:
       - kidneyland-network
+
+  kidneyland-ui:
+    build:
+      context: ./kidneyland-ui
+      dockerfile: Dockerfile
+      args:
+        # Browser on the host calls the Gateway via the published port (must match CORS on the Gateway).
+        API_URL: http://localhost:8080
+    image: kidneyland/kidneyland-ui:latest
+    container_name: kidneyland-ui
+    ports:
+      - "4200:80"
+    depends_on:
+      gateway-service:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
+
+volumes:
+  collaboration-h2-data:
 
 networks:
   kidneyland-network:

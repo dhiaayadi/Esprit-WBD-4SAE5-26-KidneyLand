@@ -27,9 +27,10 @@
     <code>X-User-Id</code> est ajouté automatiquement après connexion.
   </p>
   <p class="notice notice--warn">
-    Avec plusieurs instances Collaboration derrière le load balancer, H2 n’est pas partagé : un commentaire peut
-    sembler « manquant » si la requête suivante atteint une autre instance. Pour une démo locale stable, lancez une
-    seule instance Collaboration.
+    <strong>Docker :</strong> les 3 instances Collaboration partagent un fichier H2 (volume Docker) — les commentaires
+    restent visibles après équilibrage de charge.
+    <strong>Hors Docker :</strong> si vous lancez plusieurs JVM Collaboration en local, chacune a son propre H2 mémoire :
+    utilisez une seule instance ou le même fichier H2 partagé.
   </p>
 
   <section class="grid">
