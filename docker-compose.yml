@@ -194,6 +194,26 @@ services:
     networks:
       - kidneyland-network
 
+  rendezvous-service:
+    build: ./Rendezvous-Service
+    image: kidneyland/rendezvous-service:latest
+    container_name: rendezvous-service
+    depends_on:
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_started
+    ports:
+      - "8089:8089"
+    environment:
+      SPRING_CLOUD_CONFIG_URI: http://config-service:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: "8089"
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
+
 networks:
   kidneyland-network:
     driver: bridge
