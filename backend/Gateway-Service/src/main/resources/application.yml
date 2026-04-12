@@ -45,18 +45,3 @@ spring:
           #     args:
           #       name: hospitalizationService
           #       fallbackUri: forward:/fallback
-
-        - id: clinical-monitoring-service
-          uri: lb://clinical-monitoring-service
-          predicates:
-            - Path=/clinical-monitoring/**
-          # filters:
-          #   - name: CircuitBreaker
-          #     args:
-          #       name: clinicalService
-          #       fallbackUri: forward:/fallback
-
-        - id: clinical-websocket
-          uri: lb:ws://clinical-monitoring-service
-          predicates:
-            - Path=/ws-monitoring/**

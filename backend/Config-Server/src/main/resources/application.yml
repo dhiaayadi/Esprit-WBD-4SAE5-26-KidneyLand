@@ -1,14 +1,20 @@
-  server:
-    port: 8888 # Port standard du Config Server
+server:
+  port: 8888
 
-  spring:
-    application:
-      name: config-service
-    cloud:
-      config:
-        server:
-          git:
-            # \uD83C\uDF1F CORRECTION ICI : Utilisez des slashes (/) au lieu de (\)
-            uri: file:///C:/WebDConfigRepo
-            # CloneOnStart force le serveur \u00E0 v\u00E9rifier le dossier au d\u00E9marrage
-            clone-on-start: true
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # On lit les fichiers dans le dossier "configurations" du projet
+          search-locations: classpath:/configurations
+
+eureka:
+  client:
+    # Le Config Server n'a pas besoin de s'enregistrer sur Eureka
+    register-with-eureka: false
+    fetch-registry: false
