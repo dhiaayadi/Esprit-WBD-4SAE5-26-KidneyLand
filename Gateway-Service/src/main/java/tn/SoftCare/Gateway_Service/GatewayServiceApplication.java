@@ -9,7 +9,7 @@ public class GatewayServiceApplication {
 
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(GatewayServiceApplication.class);
-        // On force le mode REAFTIF pour la Gateway
+
         app.setWebApplicationType(WebApplicationType.REACTIVE);
         app.run(args);
     }

@@ -17,8 +17,6 @@ public class AppointmentServiceImpl implements AppointmentService {
         this.appointmentRepository = appointmentRepository;
     }
 
-    // --- Communication Asynchrone ---
-    // Cette méthode prouve que tu sais détacher un traitement du thread principal
     @Async
     public void envoyerNotificationAsync(String nomPatient) {
         try {
