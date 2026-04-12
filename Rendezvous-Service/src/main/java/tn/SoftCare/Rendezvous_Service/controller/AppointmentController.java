@@ -8,6 +8,7 @@ import tn.SoftCare.Rendezvous_Service.entity.Appointment;
 import tn.SoftCare.Rendezvous_Service.service.AppointmentService;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/appointments")
@@ -22,17 +23,31 @@ public class AppointmentController {
         this.appointmentService = appointmentService;
     }
 
+    private static Optional<Long> parseUserId(String header) {
+        if (header == null || header.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Long.parseLong(header.trim()));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
 
+    private boolean canAccessAppointment(Appointment a, Long userId) {
+        if (userId == null) {
+            return true;
+        }
+        return a.getUserId() != null && a.getUserId().equals(userId);
+    }
 
     @PostMapping
-    public ResponseEntity<?> addAppointment(@RequestBody Appointment appointment) {
+    public ResponseEntity<?> addAppointment(
+            @RequestBody Appointment appointment,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
         try {
-
+            parseUserId(xUserId).ifPresent(appointment::setUserId);
             Appointment savedAppointment = appointmentService.addAppointment(appointment);
-
-
-            appointmentService.envoyerNotificationAsync(savedAppointment.getNomPatient());
-
             return new ResponseEntity<>(savedAppointment, HttpStatus.CREATED);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
@@ -41,15 +56,26 @@ public class AppointmentController {
 
 
     @GetMapping
-    public ResponseEntity<List<Appointment>> getAllAppointments() {
-        return new ResponseEntity<>(appointmentService.getAllAppointments(), HttpStatus.OK);
+    public ResponseEntity<List<Appointment>> getAllAppointments(
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
+        Optional<Long> uid = parseUserId(xUserId);
+        List<Appointment> list = uid.map(appointmentService::getAppointmentsForUser)
+                .orElseGet(appointmentService::getAllAppointments);
+        return new ResponseEntity<>(list, HttpStatus.OK);
     }
 
 
     @GetMapping("/{id}")
-    public ResponseEntity<Appointment> getAppointmentById(@PathVariable Long id) {
+    public ResponseEntity<Appointment> getAppointmentById(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
         try {
-            return new ResponseEntity<>(appointmentService.getAppointmentById(id), HttpStatus.OK);
+            Appointment a = appointmentService.getAppointmentById(id);
+            Long uid = parseUserId(xUserId).orElse(null);
+            if (!canAccessAppointment(a, uid)) {
+                return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+            }
+            return new ResponseEntity<>(a, HttpStatus.OK);
         } catch (RuntimeException e) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
@@ -57,8 +83,17 @@ public class AppointmentController {
 
 
     @PutMapping("/{id}")
-    public ResponseEntity<Appointment> updateAppointment(@PathVariable Long id, @RequestBody Appointment appointment) {
+    public ResponseEntity<Appointment> updateAppointment(
+            @PathVariable Long id,
+            @RequestBody Appointment appointment,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
         try {
+            Appointment existing = appointmentService.getAppointmentById(id);
+            Long uid = parseUserId(xUserId).orElse(null);
+            if (!canAccessAppointment(existing, uid)) {
+                return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+            }
+            parseUserId(xUserId).ifPresent(appointment::setUserId);
             Appointment updated = appointmentService.updateAppointment(id, appointment);
             return new ResponseEntity<>(updated, HttpStatus.OK);
         } catch (RuntimeException e) {
@@ -68,8 +103,15 @@ public class AppointmentController {
 
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteAppointment(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
         try {
+            Appointment existing = appointmentService.getAppointmentById(id);
+            Long uid = parseUserId(xUserId).orElse(null);
+            if (!canAccessAppointment(existing, uid)) {
+                return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+            }
             appointmentService.deleteAppointment(id);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (RuntimeException e) {

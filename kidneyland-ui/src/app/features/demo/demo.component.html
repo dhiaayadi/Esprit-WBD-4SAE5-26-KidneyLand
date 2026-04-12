@@ -1,0 +1,104 @@
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__logo">KL</span>
+    <div>
+      <strong>Grille démo — CRUD</strong>
+      <div class="muted small">User-Service, Rendez-vous, raccourcis Collaboration</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <a routerLink="/dashboard">Parcours principal</a>
+    <a routerLink="/demo" class="active">Démo</a>
+    <span class="user-pill">{{ auth.currentUser()?.username }}</span>
+    <button type="button" class="btn btn-ghost" (click)="auth.logout()">Déconnexion</button>
+  </nav>
+</header>
+
+<main class="main">
+  <section class="card">
+    <h2>User-Service — liste (GET) / édition (PUT) / suppression (DELETE)</h2>
+    <p class="muted small">La création (POST) et la connexion sont sur l’écran <a routerLink="/auth">Authentification</a>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Rôle</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of users; track u.id) {
+            <tr [class.selected]="selectedUserId === u.id">
+              <td>{{ u.id }}</td>
+              <td>{{ u.username }}</td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.role }}</td>
+              <td class="row-actions">
+                <button type="button" class="btn btn-sm" (click)="selectUser(u)">Éditer</button>
+                <button type="button" class="btn btn-sm btn-danger" (click)="deleteUser(u)">Suppr.</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="muted">Chargement ou erreur (voir notifications).</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (selectedUserId != null) {
+      <div class="edit-panel">
+        <h3>PUT /users/{{ selectedUserId }}</h3>
+        <div class="form-row">
+          <label>Username <input [(ngModel)]="userEdit.username" name="eu" /></label>
+          <label>Email <input [(ngModel)]="userEdit.email" name="ee" /></label>
+          <label>Rôle
+            <select [(ngModel)]="userEdit.role" name="er">
+              <option value="USER">USER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </label>
+          <label>Nouveau mot de passe (optionnel) <input type="password" [(ngModel)]="userEdit.password" name="ep" /></label>
+        </div>
+        <button type="button" class="btn btn-primary" (click)="saveUser()">Enregistrer</button>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Rendez-vous — liste courante + recherches</h2>
+    <div class="toolbar">
+      <button type="button" class="btn btn-ghost" (click)="reloadAppointments()">Recharger GET /appointments</button>
+    </div>
+    <div class="toolbar">
+      <input type="text" placeholder="Nom patient" [(ngModel)]="searchPatient" name="sp" />
+      <button type="button" class="btn btn-sm" (click)="runSearchPatient()">GET …/search/patient/&#123;nom&#125;</button>
+      <select [(ngModel)]="searchStatut" name="ss">
+        <option value="EN_ATTENTE">EN_ATTENTE</option>
+        <option value="CONFIRME">CONFIRME</option>
+        <option value="ANNULE">ANNULE</option>
+      </select>
+      <button type="button" class="btn btn-sm" (click)="runSearchStatut()">GET …/search/statut/&#123;statut&#125;</button>
+    </div>
+    <ul class="compact-list">
+      @for (a of appointments; track a.id) {
+        <li><strong>#{{ a.id }}</strong> — {{ a.dateRendezVous }} — {{ a.nomPatient }} ({{ a.statut }}) — userId {{ a.userId }}</li>
+      } @empty {
+        <li class="muted">Aucun élément.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Collaboration — lecture rapide</h2>
+    <p class="muted small">GET /collaboration-service/api/comments?type=APPOINTMENT&referenceId=…</p>
+    <div class="toolbar">
+      <input type="number" [(ngModel)]="collabProbe" name="cp" placeholder="Id RDV" />
+      <button type="button" class="btn btn-primary" (click)="probeCollaboration()">Charger commentaires</button>
+    </div>
+  </section>
+</main>

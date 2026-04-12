@@ -1,0 +1,79 @@
+.auth-layout {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+.lede {
+  margin: 0 0 1.25rem;
+  color: var(--kl-muted);
+  font-size: 0.95rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--kl-border);
+  padding-bottom: 0.25rem;
+
+  button {
+    flex: 1;
+    padding: 0.5rem;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+    font-weight: 500;
+    color: var(--kl-muted);
+
+    &.active {
+      color: var(--kl-primary);
+      background: rgba(14, 116, 144, 0.08);
+    }
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  input,
+  select {
+    padding: 0.55rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid var(--kl-border);
+    font: inherit;
+  }
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--kl-muted);
+  margin: 0;
+
+  code {
+    font-size: 0.85em;
+  }
+}

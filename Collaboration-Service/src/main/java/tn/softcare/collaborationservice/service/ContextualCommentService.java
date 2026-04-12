@@ -155,7 +155,7 @@ public class ContextualCommentService {
             return ReferenceType.valueOf(type.toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(
-                    "Invalid reference type: " + type + ". Valid values: FILE, REPORT, ANALYSIS");
+                    "Invalid reference type: " + type + ". Valid values: FILE, REPORT, ANALYSIS, APPOINTMENT");
         }
     }
 }

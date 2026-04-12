@@ -20,18 +20,22 @@ public class Appointment {
     private String type;
     private String statut;
 
+    /** Owner user id (from User-Service), set via {@code X-User-Id} through the gateway. */
+    private Long userId;
+
     // --- Constructeur Vide (Obligatoire pour JPA) ---
     public Appointment() {
     }
 
     // --- Constructeur avec tout (Pratique) ---
-    public Appointment(Long id, LocalDateTime dateRendezVous, String nomPatient, String contact, String type, String statut) {
+    public Appointment(Long id, LocalDateTime dateRendezVous, String nomPatient, String contact, String type, String statut, Long userId) {
         this.id = id;
         this.dateRendezVous = dateRendezVous;
         this.nomPatient = nomPatient;
         this.contact = contact;
         this.type = type;
         this.statut = statut;
+        this.userId = userId;
     }
 
     // --- GETTERS (Pour lire les valeurs) ---
@@ -82,5 +86,13 @@ public class Appointment {
 
     public void setStatut(String statut) {
         this.statut = statut;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 }

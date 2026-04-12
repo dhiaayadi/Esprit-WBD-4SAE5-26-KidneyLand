@@ -15,5 +15,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByStatut(String statut);
 
+    List<Appointment> findByUserIdOrderByDateRendezVousDesc(Long userId);
+
     boolean existsByDateRendezVous(LocalDateTime dateRendezVous);
 }

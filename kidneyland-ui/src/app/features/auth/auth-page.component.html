@@ -1,0 +1,49 @@
+<div class="auth-layout">
+  <div class="auth-card card">
+    <h1>KidneyLand</h1>
+    <p class="lede">Démo « User → Rendez-vous → Collaboration » via l’API Gateway (port 8080).</p>
+
+    <div class="tabs">
+      <button type="button" [class.active]="tab === 'login'" (click)="tab = 'login'">Connexion</button>
+      <button type="button" [class.active]="tab === 'register'" (click)="tab = 'register'">Inscription</button>
+    </div>
+
+    @if (tab === 'login') {
+      <form (ngSubmit)="submitLogin()" class="form">
+        <label>
+          E-mail
+          <input type="email" name="email" [(ngModel)]="loginModel.email" required autocomplete="username" />
+        </label>
+        <label>
+          Mot de passe
+          <input type="password" name="password" [(ngModel)]="loginModel.password" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary">Se connecter</button>
+        <p class="hint">Comptes seed : <code>alice&#64;softcare.tn</code> / <code>password</code></p>
+      </form>
+    } @else {
+      <form (ngSubmit)="submitRegister()" class="form">
+        <label>
+          Nom d’utilisateur
+          <input type="text" name="username" [(ngModel)]="registerModel.username" required />
+        </label>
+        <label>
+          E-mail
+          <input type="email" name="email" [(ngModel)]="registerModel.email" required autocomplete="email" />
+        </label>
+        <label>
+          Mot de passe
+          <input type="password" name="password" [(ngModel)]="registerModel.password" required autocomplete="new-password" />
+        </label>
+        <label>
+          Rôle
+          <select name="role" [(ngModel)]="registerModel.role">
+            <option value="USER">USER</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Créer le compte</button>
+      </form>
+    }
+  </div>
+</div>

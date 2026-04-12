@@ -48,6 +48,11 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
+    public List<Appointment> getAppointmentsForUser(Long userId) {
+        return appointmentRepository.findByUserIdOrderByDateRendezVousDesc(userId);
+    }
+
+    @Override
     public Appointment getAppointmentById(Long id) {
         return appointmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Rendez-vous non trouvé avec l'ID : " + id));
@@ -62,6 +67,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         existingAppointment.setContact(newAppointmentData.getContact());
         existingAppointment.setType(newAppointmentData.getType());
         existingAppointment.setStatut(newAppointmentData.getStatut());
+        if (newAppointmentData.getUserId() != null) {
+            existingAppointment.setUserId(newAppointmentData.getUserId());
+        }
 
         return appointmentRepository.save(existingAppointment);
     }

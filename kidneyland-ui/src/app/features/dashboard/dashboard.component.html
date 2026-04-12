@@ -1,0 +1,161 @@
+<header class="topbar">
+  <div class="brand">
+    <span class="brand__logo">KL</span>
+    <div>
+      <strong>KidneyLand</strong>
+      <div class="muted small">Parcours examen : utilisateur connecté → RDV → collaboration</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <a routerLink="/dashboard" class="active">Parcours</a>
+    <a routerLink="/demo">Grille démo (CRUD)</a>
+    <span class="pill" title="Mentions non lues (Collaboration)">Mentions : {{ unreadMentions }}</span>
+    <span class="user-pill">{{ auth.currentUser()?.username }} (id {{ auth.currentUser()?.id }})</span>
+    <button type="button" class="btn btn-ghost" (click)="auth.logout()">Déconnexion</button>
+  </nav>
+</header>
+
+<main class="main">
+  <ol class="steps">
+    <li class="done"><span>1</span> User-Service (MySQL) — connexion</li>
+    <li class="active"><span>2</span> Rendez-vous (H2) — CRUD + <code>X-User-Id</code></li>
+    <li><span>3</span> Collaboration (H2) — commentaires liés au RDV (<code>APPOINTMENT</code>)</li>
+  </ol>
+
+  <p class="notice">
+    Toutes les requêtes passent par la Gateway (<code>http://localhost:8080</code>). L’en-tête
+    <code>X-User-Id</code> est ajouté automatiquement après connexion.
+  </p>
+  <p class="notice notice--warn">
+    Avec plusieurs instances Collaboration derrière le load balancer, H2 n’est pas partagé : un commentaire peut
+    sembler « manquant » si la requête suivante atteint une autre instance. Pour une démo locale stable, lancez une
+    seule instance Collaboration.
+  </p>
+
+  <section class="grid">
+    <div class="card">
+      <h2>{{ editingId ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }}</h2>
+      <form class="form-grid" (ngSubmit)="saveAppointment()">
+        <label>
+          Date & heure
+          <input type="datetime-local" name="dateRendezVous" [(ngModel)]="form.dateRendezVous" required />
+        </label>
+        <label>
+          Patient
+          <input type="text" name="nomPatient" [(ngModel)]="form.nomPatient" required />
+        </label>
+        <label>
+          Contact
+          <input type="text" name="contact" [(ngModel)]="form.contact" required />
+        </label>
+        <label>
+          Type
+          <input type="text" name="type" [(ngModel)]="form.type" />
+        </label>
+        <label>
+          Statut
+          <select name="statut" [(ngModel)]="form.statut">
+            <option value="EN_ATTENTE">EN_ATTENTE</option>
+            <option value="CONFIRME">CONFIRME</option>
+            <option value="ANNULE">ANNULE</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">{{ editingId ? 'Enregistrer' : 'Créer' }}</button>
+          @if (editingId) {
+            <button type="button" class="btn btn-ghost" (click)="cancelEdit()">Annuler</button>
+          }
+          <button type="button" class="btn btn-ghost" (click)="refreshAppointments()">Rafraîchir la liste</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Mes rendez-vous</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Id</th>
+              <th>Date</th>
+              <th>Patient</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of appointments; track a.id) {
+              <tr [class.selected]="selected?.id === a.id" (click)="selectRow(a)">
+                <td>{{ a.id }}</td>
+                <td>{{ a.dateRendezVous }}</td>
+                <td>{{ a.nomPatient }}</td>
+                <td>{{ a.statut }}</td>
+                <td class="row-actions">
+                  <button type="button" class="btn btn-sm" (click)="edit(a); $event.stopPropagation()">Éditer</button>
+                  <button type="button" class="btn btn-sm btn-danger" (click)="delete(a); $event.stopPropagation()">Suppr.</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="muted">Aucun rendez-vous (ou service indisponible — voir notifications).</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card collab">
+    <h2>Collaboration sur le rendez-vous sélectionné</h2>
+    @if (!selected) {
+      <p class="muted">Sélectionnez une ligne dans le tableau pour charger les commentaires (<code>GET …/comments?type=APPOINTMENT</code>).</p>
+    } @else {
+      <p>
+        RDV <strong>#{{ selected.id }}</strong> — référence collaboration :
+        <code>referenceType=APPOINTMENT</code>, <code>referenceId={{ selected.id }}</code>,
+        <code>medicalRecordId={{ selected.id }}</code>
+      </p>
+
+      <div class="comment-form">
+        <label>
+          Nouveau commentaire / notification d’équipe
+          <textarea rows="3" [(ngModel)]="newComment" name="newComment" placeholder="Ex. : Confirmer dialyse — patient informé."></textarea>
+        </label>
+        <label>
+          IDs médecins à mentionner (optionnel, séparés par virgule)
+          <input type="text" [(ngModel)]="mentionDoctorIdsInput" name="mentions" placeholder="Ex. : 1, 2" />
+        </label>
+        <button type="button" class="btn btn-primary" (click)="submitComment()">Publier (Collaboration-Service)</button>
+      </div>
+
+      <h3>Commentaires</h3>
+      <ul class="comment-list">
+        @for (c of comments; track c.id) {
+          <li>
+            <div class="comment-head">
+              <span class="badge">#{{ c.id }}</span>
+              <span class="muted">par {{ c.createdBy }} (doctorId {{ c.createdByDoctorId }})</span>
+              <span class="muted">{{ c.createdAt }}</span>
+            </div>
+            <p>{{ c.content }}</p>
+            @if (c.mentions && c.mentions.length > 0) {
+              <p class="muted small">
+                Mentions :
+                @for (m of c.mentions; track m.mentionId) {
+                  <span>{{ m.doctorId }}{{ m.isRead ? ' ✓' : ' (non lu)' }} </span>
+                }
+              </p>
+            }
+            <div class="row-actions">
+              <button type="button" class="btn btn-sm" (click)="patchComment(c)">Modifier (PATCH)</button>
+              <button type="button" class="btn btn-sm btn-danger" (click)="removeComment(c)">Supprimer</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="muted">Aucun commentaire pour ce RDV.</li>
+        }
+      </ul>
+    }
+  </section>
+</main>

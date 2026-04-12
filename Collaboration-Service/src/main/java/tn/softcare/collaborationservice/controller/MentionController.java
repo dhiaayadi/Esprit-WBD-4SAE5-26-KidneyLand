@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.softcare.collaborationservice.dto.mention.MentionCreateRequest;
 import tn.softcare.collaborationservice.dto.mention.MentionResponse;
 import tn.softcare.collaborationservice.service.MentionService;
+import tn.softcare.collaborationservice.web.UserIdHeader;
 
 import java.util.List;
 
@@ -31,22 +32,26 @@ public class MentionController {
     }
 
     @GetMapping("/my")
-    public ResponseEntity<List<MentionResponse>> getMyMentions() {
-        Long doctorId = 1L;
+    public ResponseEntity<List<MentionResponse>> getMyMentions(
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
+        Long doctorId = UserIdHeader.doctorId(xUserId);
         return ResponseEntity.ok(mentionService.getMentionsForDoctor(doctorId));
     }
 
     @PatchMapping("/{mentionId}/read")
-    public ResponseEntity<Void> markAsRead(@PathVariable Long mentionId) {
+    public ResponseEntity<Void> markAsRead(
+            @PathVariable Long mentionId,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
 
-        Long doctorId = 1L;
+        Long doctorId = UserIdHeader.doctorId(xUserId);
         mentionService.markMentionAsRead(mentionId, doctorId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/unread-count")
-    public ResponseEntity<Long> getUnreadCount() {
-        Long doctorId = 1L;
+    public ResponseEntity<Long> getUnreadCount(
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
+        Long doctorId = UserIdHeader.doctorId(xUserId);
         return ResponseEntity.ok(mentionService.countUnreadMentions(doctorId));
     }
 }

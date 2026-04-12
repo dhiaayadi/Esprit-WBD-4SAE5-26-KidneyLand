@@ -8,6 +8,8 @@ public interface AppointmentService {
     // CRUD de base
     Appointment addAppointment(Appointment appointment);
     List<Appointment> getAllAppointments();
+
+    List<Appointment> getAppointmentsForUser(Long userId);
     Appointment getAppointmentById(Long id);
     Appointment updateAppointment(Long id, Appointment appointment);
     void deleteAppointment(Long id);

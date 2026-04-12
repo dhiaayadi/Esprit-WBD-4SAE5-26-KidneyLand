@@ -16,7 +16,7 @@ public class ContextualCommentCreateRequest {
     @Size(max = 5000, message = "Content must not exceed 5000 characters")
     private String content;
 
-    @NotBlank(message = "Reference type is required (FILE, REPORT, ANALYSIS)")
+    @NotBlank(message = "Reference type is required (FILE, REPORT, ANALYSIS, APPOINTMENT)")
     private String referenceType;
 
     private String referenceId;

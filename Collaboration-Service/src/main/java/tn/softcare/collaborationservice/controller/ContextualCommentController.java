@@ -9,6 +9,7 @@ import tn.softcare.collaborationservice.dto.comment.ContextualCommentCreateReque
 import tn.softcare.collaborationservice.dto.comment.ContextualCommentResponse;
 import tn.softcare.collaborationservice.dto.comment.ContextualCommentUpdateRequest;
 import tn.softcare.collaborationservice.service.ContextualCommentService;
+import tn.softcare.collaborationservice.web.UserIdHeader;
 
 import java.util.List;
 
@@ -21,10 +22,11 @@ public class ContextualCommentController {
 
     @PostMapping
     public ResponseEntity<ContextualCommentResponse> create(
-            @Valid @RequestBody ContextualCommentCreateRequest request) {
+            @Valid @RequestBody ContextualCommentCreateRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
 
-        Long doctorId = 1L;
-        String userId = "test-user";
+        Long doctorId = UserIdHeader.doctorId(xUserId);
+        String userId = UserIdHeader.userKey(xUserId);
 
         ContextualCommentResponse created = commentService.create(request, doctorId, userId);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -52,17 +54,20 @@ public class ContextualCommentController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        Long doctorId = 1L;
+    public void delete(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
+        Long doctorId = UserIdHeader.doctorId(xUserId);
         commentService.delete(id, doctorId);
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<ContextualCommentResponse> partialUpdate(
             @PathVariable Long id,
-            @Valid @RequestBody ContextualCommentUpdateRequest request) {
+            @Valid @RequestBody ContextualCommentUpdateRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) String xUserId) {
 
-        Long doctorId = 1L;
+        Long doctorId = UserIdHeader.doctorId(xUserId);
         ContextualCommentResponse updated = commentService.update(id, request, doctorId);
         return ResponseEntity.ok(updated);
     }
