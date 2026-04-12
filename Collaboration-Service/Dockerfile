@@ -8,6 +8,6 @@ RUN mvn -q -B -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-# Container port is configurable via SERVER_PORT; default 8085
-EXPOSE 8085
+# Container port is set via SERVER_PORT (8085/8086/8087 in compose)
+EXPOSE 8085 8086 8087
 ENTRYPOINT ["java","-jar","app.jar"]
