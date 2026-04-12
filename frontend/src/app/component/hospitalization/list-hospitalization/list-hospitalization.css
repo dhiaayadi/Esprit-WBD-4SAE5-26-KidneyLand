@@ -1,4 +1,0 @@
-/* Forces SweetAlert to appear above Bootstrap modals (which usually sit at z-index 1055) */
-::ng-deep .swal2-container {
-  z-index: 100000 !important;
-}
