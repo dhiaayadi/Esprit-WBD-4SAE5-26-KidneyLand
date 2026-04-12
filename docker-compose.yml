@@ -14,7 +14,8 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$MYSQL_ROOT_PASSWORD"]
+      # Remplacement de la variable par le vrai mot de passe pour plus de sécurité dans le script
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,12 +32,25 @@ services:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
 
+  # Serveur Keycloak (Identity and Access Management)
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: kidney_keycloak
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+    ports:
+      - "8180:8080"
+    command: start-dev
+
   # Serveur de Configuration
   config-service:
     build: ./backend/config-service
     container_name: kidney_config
     ports:
       - "8888:8888"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
     depends_on:
       mysql-db:
         condition: service_healthy
@@ -47,8 +61,11 @@ services:
     container_name: kidney_eureka
     ports:
       - "8761:8761"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
     depends_on:
-      - config-service
+      config-service:
+        condition: service_started
 
   # Microservice Hospitalisation
   hospitalization-service:
@@ -60,16 +77,26 @@ services:
       - "8083:8083"
     environment:
       SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
-      # URL MySQL utilisant le nom du service Docker
-      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true
-      # URL Eureka utilisant le nom du service Docker
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
       SPRING_RABBITMQ_HOST: kidney_rabbitmq
       JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      # Configuration Eureka forcée
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     depends_on:
-      - mysql-db
-      - rabbitmq
-      - discovery-service
+      mysql-db:
+        condition: service_healthy # Attend que MySQL soit 100% prêt
+      rabbitmq:
+        condition: service_started
+      config-service:
+        condition: service_started
+      discovery-service:
+        condition: service_started
 
   # Microservice Patient
   patient-service:
@@ -81,12 +108,24 @@ services:
       - "8082:8082"
     environment:
       SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
-      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
       SPRING_RABBITMQ_HOST: kidney_rabbitmq
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      # Configuration Eureka forcée
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     depends_on:
-      - mysql-db
-      - discovery-service
+      mysql-db:
+        condition: service_healthy
+      config-service:
+        condition: service_started
+      discovery-service:
+        condition: service_started
 
   # API Gateway
   gateway-service:
@@ -96,9 +135,17 @@ services:
       - "8060:8060"
     environment:
       SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://kidney_eureka:8761/eureka/
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      # Configuration Eureka forcée
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     depends_on:
-      - discovery-service
+      config-service:
+        condition: service_started
+      discovery-service:
+        condition: service_started
 
 volumes:
   mysql_data:
