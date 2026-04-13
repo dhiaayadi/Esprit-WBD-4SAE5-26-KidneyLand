@@ -23,17 +23,16 @@ public class PatientController {
 
     @PostMapping
     public ResponseEntity<Patient> createPatient(@RequestBody Patient patient) {
-        // 1. On sauvegarde d'abord le patient dans la base de données MySQL
         Patient savedPatient = patientService.createPatient(patient);
 
-        // 2. On prépare et on envoie le message à RabbitMQ
-        // (J'utilise getFirstName() en exemple, tu peux adapter selon les vrais attributs de ton entité)
-        String message = "Nouveau patient créé dans le système. Nom : " + savedPatient.getFirstName() + " | ID : " + savedPatient.getId();
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
+        try {
+            String message = "Nouveau patient créé dans le système. Nom : " + savedPatient.getFirstName() + " | ID : " + savedPatient.getId();
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
+            System.out.println("✅ Message envoyé à RabbitMQ : " + message);
+        } catch (Exception e) {
+            System.out.println("⚠️ RabbitMQ non disponible, continue sans messaging");
+        }
 
-        System.out.println("✅ Message envoyé à RabbitMQ : " + message);
-
-        // 3. On retourne la réponse HTTP 201 CREATED avec le patient sauvegardé
         return new ResponseEntity<>(savedPatient, HttpStatus.CREATED);
     }
 

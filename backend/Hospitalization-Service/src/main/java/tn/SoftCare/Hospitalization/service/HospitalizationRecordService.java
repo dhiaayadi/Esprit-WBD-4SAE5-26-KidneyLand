@@ -48,7 +48,11 @@ public class HospitalizationRecordService {
         record.setAdmissionDate(LocalDateTime.now());
         record.setStatus("Admitted");
 
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "ADMISSION:" + record.getId());
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "ADMISSION:" + record.getId());
+        } catch (Exception e) {
+            // RabbitMQ not available, continue without messaging
+        }
 
         return repository.save(record);
     }
@@ -118,7 +122,11 @@ public class HospitalizationRecordService {
             record.setTotalStayDays(days <= 0 ? 1 : days);
         }
 
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "DISCHARGE:" + record.getId());
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "DISCHARGE:" + record.getId());
+        } catch (Exception e) {
+            // RabbitMQ not available
+        }
 
         return repository.save(record);
     }

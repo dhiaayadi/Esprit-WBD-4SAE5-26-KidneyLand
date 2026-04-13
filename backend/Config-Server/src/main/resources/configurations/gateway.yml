@@ -1,5 +1,5 @@
 server:
-  port: 8087
+  port: 8090
 
 spring:
   application:
@@ -23,7 +23,7 @@ spring:
       globalcors:
         corsConfigurations:
           '[/**]':
-            allowedOrigins: "http://localhost:4200"
+            allowedOrigins: "*"
             allowedMethods:
               - GET
               - POST
@@ -35,13 +35,29 @@ spring:
             maxAge: 3600
 
       routes:
+        - id: discovery-service
+          uri: lb://discovery-service
+          predicates:
+            - Path=/eureka/**
+          
         - id: hospitalization-service
           uri: lb://hospitalization-service
           predicates:
             - Path=/hospitalizations/**, /departments/**
-          # Supprimez ou commentez les filtres
-          # filters:
-          #   - name: CircuitBreaker
-          #     args:
-          #       name: hospitalizationService
-          #       fallbackUri: forward:/fallback
+          
+        - id: patient-service
+          uri: lb://patient-service
+          predicates:
+            - Path=/api/patients/**, /patients/**
+          
+        - id: treatment-management-service
+          uri: lb://treatment-management-service
+          predicates:
+            - Path=/api/treatments/**, /treatments/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://kidney_eureka:8761/eureka/
+  instance:
+    prefer-ip-address: true

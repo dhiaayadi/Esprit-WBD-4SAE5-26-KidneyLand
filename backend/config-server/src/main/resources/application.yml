@@ -10,11 +10,11 @@ spring:
     config:
       server:
         native:
-          # On indique au serveur de lire les fichiers dans le dossier "configurations"
+          # On lit les fichiers dans le dossier "configurations" du projet
           search-locations: classpath:/configurations
 
 eureka:
   client:
-    # Pour l'instant, on lui dit de ne pas chercher Eureka tant qu'il n'est pas lancé
+    # Le Config Server n'a pas besoin de s'enregistrer sur Eureka
     register-with-eureka: false
     fetch-registry: false

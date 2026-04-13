@@ -11,6 +11,9 @@
         <option value="$PROJECT_DIR$/backend/User-Service/pom.xml" />
         <option value="$PROJECT_DIR$/backend/Notification-Service/Notification-Service/pom.xml" />
         <option value="$PROJECT_DIR$/backend/Config-Server/Config-Server/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Treatment-Management-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Patient-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Config-Server/pom.xml" />
       </list>
     </option>
   </component>

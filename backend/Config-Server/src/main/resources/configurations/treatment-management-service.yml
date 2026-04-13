@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: treatment-management-service
+  
+  datasource:
+    url: jdbc:mysql://kidney_mysql:3306/kidney_sql_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.MySQLDialect
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  rabbitmq:
+    host: kidney_rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+
+server:
+  port: 8086
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://kidney_eureka:8761/eureka/
+  instance:
+    prefer-ip-address: true
