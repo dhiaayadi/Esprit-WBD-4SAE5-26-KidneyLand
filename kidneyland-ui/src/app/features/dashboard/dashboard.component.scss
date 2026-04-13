@@ -249,3 +249,30 @@ table {
 .small {
   font-size: 0.8rem;
 }
+
+.section {
+  margin-top: 1.25rem;
+
+  &--muted {
+    opacity: 0.85;
+  }
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.notice--ok {
+  background: rgba(14, 116, 144, 0.08);
+  border: 1px solid rgba(14, 116, 144, 0.25);
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  color: var(--kl-primary-dark);
+}

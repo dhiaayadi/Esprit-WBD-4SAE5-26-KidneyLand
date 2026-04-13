@@ -40,6 +40,12 @@ public class ContextualCommentController {
         return ResponseEntity.ok(commentService.getByReference(type, referenceId));
     }
 
+    /** UI demo: full table of contextual comments (collaboration_db). */
+    @GetMapping("/demo/list-all")
+    public ResponseEntity<List<ContextualCommentResponse>> listAllForDemo() {
+        return ResponseEntity.ok(commentService.listAllForDemo());
+    }
+
     @GetMapping("/medical-record/{medicalRecordId}")
     public ResponseEntity<List<ContextualCommentResponse>> getByMedicalRecord(
             @PathVariable Long medicalRecordId) {

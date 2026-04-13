@@ -150,3 +150,151 @@ table {
 .small {
   font-size: 0.8rem;
 }
+
+.intro {
+  h2 {
+    margin-top: 0;
+  }
+}
+
+.meta {
+  font-size: 0.82rem;
+  color: var(--kl-muted);
+  margin: 0 0 0.75rem;
+}
+
+.entity-block {
+  margin-top: 1rem;
+}
+
+.comm-diagram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 10px;
+  background: rgba(14, 116, 144, 0.06);
+  border: 1px dashed rgba(14, 116, 144, 0.35);
+}
+
+.comm-node {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.35;
+
+  small {
+    font-weight: 400;
+    opacity: 0.85;
+  }
+
+  &--browser {
+    background: #e0f2fe;
+    border: 1px solid #7dd3fc;
+  }
+  &--gw {
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+  }
+}
+
+.comm-arrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--kl-muted);
+  text-transform: uppercase;
+}
+
+.comm-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 200px;
+}
+
+.comm-chip {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: var(--kl-surface);
+  border: 1px solid var(--kl-border);
+}
+
+.comm-showcase {
+  margin-top: 1rem;
+}
+
+.comm-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.comm-panel {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--kl-border);
+  background: rgba(248, 250, 252, 0.9);
+
+  h3 {
+    margin-top: 0;
+  }
+}
+
+.code-block {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 0.75rem;
+  overflow-x: auto;
+  max-height: 280px;
+  white-space: pre-wrap;
+  word-break: break-word;
+
+  &--err {
+    background: #450a0a;
+    color: #fecaca;
+  }
+}
+
+.inline-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+
+  input {
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--kl-border);
+    width: 6rem;
+  }
+}
+
+.cell-clip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-id {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

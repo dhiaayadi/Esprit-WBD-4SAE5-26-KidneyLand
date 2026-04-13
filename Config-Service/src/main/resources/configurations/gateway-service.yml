@@ -9,14 +9,16 @@ spring:
           enabled: true
           lower-case-service-id: true
       routes:
-        # Route pour les patients
         - id: patient-service
-          uri: lb://PATIENT-SERVICE # 'lb' signifie Load Balancer via Eureka
+          uri: lb://patient-service
           predicates:
-            - Path=/api/patients/**
+            - Path=/patient/**
+          filters:
+            - RewritePath=/patient/?(?<segment>.*), /api/patients/${segment}
 
-        # Route pour les hospitalisations
         - id: hospitalization-service
-          uri: lb://HOSPITALIZATION-SERVICE
+          uri: lb://hospitalization-service
           predicates:
-            - Path=/api/hospitalizations/**
+            - Path=/hospitalization/**
+          filters:
+            - RewritePath=/hospitalization/?(?<segment>.*), /hospitalizations/${segment}

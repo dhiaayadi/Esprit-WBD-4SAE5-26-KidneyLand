@@ -14,8 +14,9 @@ public interface HospitalizationRecordRepository extends JpaRepository<Hospitali
     // Cherche tous les dossiers d'un patient
     List<HospitalizationRecord> findByPatientId(String patientId);
 
-    // Cherche le dossier actif (Admitted) d'un patient
-    Optional<HospitalizationRecord> findByPatientIdAndStatusIgnoreCase(String patientId, String status);
+    // Cherche le dossier actif (Admitted) d'un patient (first if duplicates exist — avoids NonUniqueResultException)
+    Optional<HospitalizationRecord> findFirstByPatientIdAndStatusIgnoreCaseOrderByAdmissionDateDesc(
+            String patientId, String status);
 
     // 🌟 MAGIQUE : Vérifie si un lit spécifique dans un département spécifique est déjà occupé !
     boolean existsByDepartmentNameAndBedNumberAndStatusIgnoreCase(String departmentName, String bedNumber, String status);

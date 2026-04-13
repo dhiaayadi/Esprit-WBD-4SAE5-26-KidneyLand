@@ -4,7 +4,6 @@ server:
 spring:
   application:
     name: discovery-service
-  # LA LIGNE MAGIQUE POUR REGLER L'ERREUR ICI AUSSI :
   config:
     import: "optional:configserver:http://localhost:8888/"
 
@@ -12,7 +11,6 @@ eureka:
   instance:
     hostname: localhost
   client:
-    # Eureka ne s'enregistre pas lui-même
     register-with-eureka: false
     fetch-registry: false
     service-url:

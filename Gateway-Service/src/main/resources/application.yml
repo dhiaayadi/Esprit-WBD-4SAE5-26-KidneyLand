@@ -58,21 +58,6 @@ eureka:
   instance:
     prefer-ip-address: true
 
-# CORS Configuration
-globalcors:
-  corsConfigurations:
-    '[/**]':
-      allowedOrigins: "*"
-      allowedMethods:
-        - GET
-        - POST
-        - PUT
-        - DELETE
-        - OPTIONS
-      allowedHeaders: "*"
-      allowCredentials: true
-      maxAge: 3600
-
 # Optional: Add logging to see the routing
 logging:
   level:

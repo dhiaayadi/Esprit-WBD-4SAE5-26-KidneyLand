@@ -2,12 +2,12 @@
   <div class="brand">
     <span class="brand__logo">KL</span>
     <div>
-      <strong>Grille démo — CRUD</strong>
-      <div class="muted small">User-Service, Rendez-vous, raccourcis Collaboration</div>
+      <strong>Démo — données par microservice</strong>
+      <div class="muted small">Lecture seule + scénarios de communication inter-services</div>
     </div>
   </div>
   <nav class="nav">
-    <a routerLink="/dashboard">Parcours principal</a>
+    <a routerLink="/dashboard">Parcours guidé</a>
     <a routerLink="/demo" class="active">Démo</a>
     <span class="user-pill">{{ auth.currentUser()?.username }}</span>
     <button type="button" class="btn btn-ghost" (click)="auth.logout()">Déconnexion</button>
@@ -15,9 +15,77 @@
 </header>
 
 <main class="main">
-  <section class="card">
-    <h2>User-Service — liste (GET) / édition (PUT) / suppression (DELETE)</h2>
-    <p class="muted small">La création (POST) et la connexion sont sur l’écran <a routerLink="/auth">Authentification</a>.</p>
+  <section class="card intro">
+    <h2>Vue d’ensemble</h2>
+    <p class="muted small">
+      Chaque bloc correspond à <strong>un</strong> microservice et à <strong>sa</strong> base MySQL. Le navigateur ne parle
+      qu’à la <strong>Gateway</strong> (<code>{{ environment.apiUrl }}</code>) ; les appels entre services backend passent par
+      <strong>Eureka</strong> (Feign) ou <strong>HTTP direct</strong> (RestTemplate).
+    </p>
+    <div class="comm-diagram" aria-hidden="true">
+      <div class="comm-node comm-node--browser">Navigateur<br /><small>Angular</small></div>
+      <span class="comm-arrow">HTTP</span>
+      <div class="comm-node comm-node--gw">API Gateway<br /><small>:8080</small></div>
+      <span class="comm-arrow">lb://…</span>
+      <div class="comm-grid">
+        <span class="comm-chip">user-service</span>
+        <span class="comm-chip">patient-service</span>
+        <span class="comm-chip">rendezvous-service</span>
+        <span class="comm-chip">collaboration-service</span>
+        <span class="comm-chip">hospitalization-service</span>
+        <span class="comm-chip">treatment-service</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn btn-primary" (click)="reloadAll()" [disabled]="loading">
+        {{ loading ? 'Chargement…' : 'Recharger toutes les listes' }}
+      </button>
+    </div>
+  </section>
+
+  <section class="card comm-showcase">
+    <h2>Communication inter-services (visible)</h2>
+    <div class="comm-columns">
+      <div class="comm-panel">
+        <h3>1. Hospitalization → Patient (OpenFeign)</h3>
+        <p class="muted small">
+          Le contrôleur d’<code>hospitalization-service</code> appelle <code>PatientRestClient.getPatientById</code> : requête
+          résolue via Eureka vers <code>patient-service</code>, même chemin REST que le navigateur (<code>GET /api/patients/&#123;id&#125;</code>).
+        </p>
+        <div class="toolbar">
+          <label class="inline-label">
+            Id patient
+            <input type="text" [(ngModel)]="feignPatientId" name="feignId" />
+          </label>
+          <button type="button" class="btn btn-primary" (click)="runFeignDemo()">Exécuter l’appel Feign</button>
+        </div>
+        @if (feignError) {
+          <pre class="code-block code-block--err">{{ feignError }}</pre>
+        }
+        @if (feignResult) {
+          <pre class="code-block">{{ feignResult | json }}</pre>
+        }
+      </div>
+      <div class="comm-panel">
+        <h3>2. Rendez-vous → API externe (RestTemplate)</h3>
+        <p class="muted small">
+          <code>AppointmentController.testComm()</code> utilise <code>RestTemplate</code> vers un service tiers (démo HTTP sortant),
+          sans passer par une autre base KidneyLand.
+        </p>
+        <button type="button" class="btn btn-primary" (click)="runExternalHttpDemo()">Appeler test-communication</button>
+        @if (externalHttpError) {
+          <pre class="code-block code-block--err">{{ externalHttpError }}</pre>
+        }
+        @if (externalHttpSnippet) {
+          <pre class="code-block">{{ externalHttpSnippet }}</pre>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="card entity-block">
+    <h2>User-Service</h2>
+    <p class="meta">GET <code>/users</code> · base <code>user_db</code></p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -26,79 +94,196 @@
             <th>Username</th>
             <th>Email</th>
             <th>Rôle</th>
-            <th></th>
           </tr>
         </thead>
         <tbody>
           @for (u of users; track u.id) {
-            <tr [class.selected]="selectedUserId === u.id">
+            <tr>
               <td>{{ u.id }}</td>
               <td>{{ u.username }}</td>
               <td>{{ u.email }}</td>
               <td>{{ u.role }}</td>
-              <td class="row-actions">
-                <button type="button" class="btn btn-sm" (click)="selectUser(u)">Éditer</button>
-                <button type="button" class="btn btn-sm btn-danger" (click)="deleteUser(u)">Suppr.</button>
-              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="muted">Chargement ou erreur (voir notifications).</td>
+              <td colspan="4" class="muted">Aucune donnée (ou erreur réseau).</td>
             </tr>
           }
         </tbody>
       </table>
     </div>
-
-    @if (selectedUserId != null) {
-      <div class="edit-panel">
-        <h3>PUT /users/{{ selectedUserId }}</h3>
-        <div class="form-row">
-          <label>Username <input [(ngModel)]="userEdit.username" name="eu" /></label>
-          <label>Email <input [(ngModel)]="userEdit.email" name="ee" /></label>
-          <label>Rôle
-            <select [(ngModel)]="userEdit.role" name="er">
-              <option value="USER">USER</option>
-              <option value="ADMIN">ADMIN</option>
-            </select>
-          </label>
-          <label>Nouveau mot de passe (optionnel) <input type="password" [(ngModel)]="userEdit.password" name="ep" /></label>
-        </div>
-        <button type="button" class="btn btn-primary" (click)="saveUser()">Enregistrer</button>
-      </div>
-    }
   </section>
 
-  <section class="card">
-    <h2>Rendez-vous — liste courante + recherches</h2>
-    <div class="toolbar">
-      <button type="button" class="btn btn-ghost" (click)="reloadAppointments()">Recharger GET /appointments</button>
+  <section class="card entity-block">
+    <h2>Patient-Service</h2>
+    <p class="meta">GET <code>/api/patients</code> · base <code>kidney_patient_db</code></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Prénom</th>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Téléphone</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of patients; track p.id) {
+            <tr>
+              <td>{{ p.id }}</td>
+              <td>{{ p.firstName }}</td>
+              <td>{{ p.lastName }}</td>
+              <td>{{ p.email }}</td>
+              <td>{{ p.phoneNumber ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="muted">Aucun patient.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
-    <div class="toolbar">
-      <input type="text" placeholder="Nom patient" [(ngModel)]="searchPatient" name="sp" />
-      <button type="button" class="btn btn-sm" (click)="runSearchPatient()">GET …/search/patient/&#123;nom&#125;</button>
-      <select [(ngModel)]="searchStatut" name="ss">
-        <option value="EN_ATTENTE">EN_ATTENTE</option>
-        <option value="CONFIRME">CONFIRME</option>
-        <option value="ANNULE">ANNULE</option>
-      </select>
-      <button type="button" class="btn btn-sm" (click)="runSearchStatut()">GET …/search/statut/&#123;statut&#125;</button>
-    </div>
-    <ul class="compact-list">
-      @for (a of appointments; track a.id) {
-        <li><strong>#{{ a.id }}</strong> — {{ a.dateRendezVous }} — {{ a.nomPatient }} ({{ a.statut }}) — userId {{ a.userId }}</li>
-      } @empty {
-        <li class="muted">Aucun élément.</li>
-      }
-    </ul>
   </section>
 
-  <section class="card">
-    <h2>Collaboration — lecture rapide</h2>
-    <p class="muted small">GET /collaboration-service/api/comments?type=APPOINTMENT&referenceId=…</p>
-    <div class="toolbar">
-      <input type="number" [(ngModel)]="collabProbe" name="cp" placeholder="Id RDV" />
-      <button type="button" class="btn btn-primary" (click)="probeCollaboration()">Charger commentaires</button>
+  <section class="card entity-block">
+    <h2>Rendezvous-Service</h2>
+    <p class="meta">GET <code>/rendezvous-service/api/appointments</code> · base <code>rendezvous_db</code></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Date</th>
+            <th>Patient</th>
+            <th>Statut</th>
+            <th>patientId</th>
+            <th>userId</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of appointments; track a.id) {
+            <tr>
+              <td>{{ a.id }}</td>
+              <td>{{ a.dateRendezVous }}</td>
+              <td>{{ a.nomPatient }}</td>
+              <td>{{ a.statut }}</td>
+              <td>{{ a.patientId ?? '—' }}</td>
+              <td>{{ a.userId ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="muted">Aucun rendez-vous.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card entity-block">
+    <h2>Collaboration-Service</h2>
+    <p class="meta">GET <code>/collaboration-service/api/comments/demo/list-all</code> · base <code>collaboration_db</code></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Type</th>
+            <th>Réf.</th>
+            <th>Dossier</th>
+            <th>Auteur</th>
+            <th>Extrait</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of comments; track c.id) {
+            <tr>
+              <td>{{ c.id }}</td>
+              <td>{{ c.referenceType }}</td>
+              <td>{{ c.referenceId }}</td>
+              <td>{{ c.medicalRecordId }}</td>
+              <td>{{ c.createdBy }} (doc {{ c.createdByDoctorId }})</td>
+              <td class="cell-clip">{{ c.content }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="muted">Aucun commentaire.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card entity-block">
+    <h2>Hospitalization-Service</h2>
+    <p class="meta">GET <code>/hospitalizations</code> · base <code>kidney_hospitalization_db</code></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>patientId</th>
+            <th>Département</th>
+            <th>Lit</th>
+            <th>Statut</th>
+            <th>Admission</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (h of hospitalizations; track h.id) {
+            <tr>
+              <td class="cell-id">{{ h.id }}</td>
+              <td>{{ h.patientId }}</td>
+              <td>{{ h.departmentName }}</td>
+              <td>{{ h.bedNumber }}</td>
+              <td>{{ h.status }}</td>
+              <td>{{ h.admissionDate ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="muted">Aucune hospitalisation.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card entity-block">
+    <h2>Treatment-Management-Service</h2>
+    <p class="meta">GET <code>/api/treatments</code> · base <code>kidney_treatment_db</code></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>patientId</th>
+            <th>doctorId</th>
+            <th>Médicament</th>
+            <th>Statut</th>
+            <th>Début</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of treatments; track t.id) {
+            <tr>
+              <td>{{ t.id }}</td>
+              <td>{{ t.patientId }}</td>
+              <td>{{ t.doctorId }}</td>
+              <td>{{ t.medicationName }}</td>
+              <td>{{ t.status ?? '—' }}</td>
+              <td>{{ t.startDate ?? '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="muted">Aucun traitement.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   </section>
 </main>

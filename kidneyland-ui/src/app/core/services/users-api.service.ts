@@ -13,6 +13,7 @@ export interface UserUpdatePayload {
 
 @Injectable({ providedIn: 'root' })
 export class UsersApiService {
+  /** Aligned with Gateway route {@code Path=/users/**} */
   private readonly base = `${environment.apiUrl}/users`;
 
   constructor(private http: HttpClient) {}

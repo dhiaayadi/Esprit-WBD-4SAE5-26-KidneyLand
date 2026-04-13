@@ -1,7 +1,11 @@
 package tn.SoftCare.Hospitalization.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -10,7 +14,15 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-@Data
+/**
+ * Avoid {@code @Data} on JPA entities: generated {@code equals}/{@code hashCode} can touch lazy collections
+ * and cause 500s during JSON serialization or persistence.
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 @Entity
 @Table(name = "hospitalization_records")
 @EntityListeners(AuditingEntityListener.class)
@@ -51,13 +63,16 @@ public class HospitalizationRecord {
 
     // --- DONNÉES DES RAPPORTS (Collection imbriquée) ---
     // Les rapports ne sont plus des entités, mais des objets stockés dans une table secondaire liée
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "hospitalization_reports", joinColumns = @JoinColumn(name = "hospitalization_id"))
     private List<ReportDetail> reports = new ArrayList<>();
 
     // @Embeddable signifie "Je ne suis pas une table principale, j'existe à l'intérieur de l'entité"
     @Embeddable
-    @Data
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class ReportDetail {
         private LocalDateTime reportDate;
         private String diagnosis;

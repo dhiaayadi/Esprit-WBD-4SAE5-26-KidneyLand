@@ -3,12 +3,12 @@
     <span class="brand__logo">KL</span>
     <div>
       <strong>KidneyLand</strong>
-      <div class="muted small">Parcours examen : utilisateur connecté → RDV → collaboration</div>
+      <div class="muted small">Parcours : compte → patient → rendez-vous → collaboration → hospitalisation → traitement</div>
     </div>
   </div>
   <nav class="nav">
-    <a routerLink="/dashboard" class="active">Parcours</a>
-    <a routerLink="/demo">Grille démo (CRUD)</a>
+    <a routerLink="/dashboard" class="active">Parcours guidé</a>
+    <a routerLink="/demo">Démo listes &amp; communication</a>
     <span class="pill" title="Mentions non lues (Collaboration)">Mentions : {{ unreadMentions }}</span>
     <span class="user-pill">{{ auth.currentUser()?.username }} (id {{ auth.currentUser()?.id }})</span>
     <button type="button" class="btn btn-ghost" (click)="auth.logout()">Déconnexion</button>
@@ -17,110 +17,217 @@
 
 <main class="main">
   <ol class="steps">
-    <li class="done"><span>1</span> User-Service (MySQL) — connexion</li>
-    <li class="active"><span>2</span> Rendez-vous (MySQL <code>rendezvous_db</code>) — CRUD + <code>X-User-Id</code></li>
-    <li><span>3</span> Collaboration (MySQL <code>collaboration_db</code>) — commentaires RDV (<code>APPOINTMENT</code>)</li>
+    <li class="done">
+      <span>1</span>
+      Compte — connexion / inscription (<code>/users</code>)
+    </li>
+    <li [class.done]="workflowPatient != null" [class.active]="workflowPatient == null">
+      <span>2</span>
+      Patient — MySQL <code>kidney_patient_db</code> via <code>/api/patients</code>
+    </li>
+    <li [class.done]="appointments.length > 0" [class.active]="workflowPatient != null && appointments.length === 0">
+      <span>3</span>
+      Rendez-vous — <code>rendezvous_db</code> via <code>/rendezvous-service/api/appointments</code>
+    </li>
+    <li [class.done]="collaborationOk" [class.active]="appointments.length > 0 && !collaborationOk">
+      <span>4</span>
+      Collaboration — commentaire sur le RDV (<code>collaboration_db</code>)
+    </li>
+    <li [class.active]="collaborationOk">
+      <span>5</span>
+      Hospitalisation — <code>kidney_hospitalization_db</code> via <code>/hospitalizations/admit</code>
+    </li>
+    <li>
+      <span>6</span>
+      Traitement — <code>kidney_treatment_db</code> via <code>/api/treatments</code>
+    </li>
   </ol>
 
   <p class="notice">
-    Toutes les requêtes passent par la Gateway (<code>http://localhost:8080</code>). L’en-tête
-    <code>X-User-Id</code> est ajouté automatiquement après connexion.
+    Toutes les requêtes passent par la Gateway <code>http://localhost:8080</code> (en-tête <code>X-User-Id</code> pour RDV et
+    collaboration).
   </p>
-  <section class="grid">
-    <div class="card">
-      <h2>{{ editingId ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }}</h2>
-      <form class="form-grid" (ngSubmit)="saveAppointment()">
+
+  @if (workflowPatient) {
+    <p class="notice notice--ok">
+      <strong>Patient actif du parcours :</strong> {{ workflowPatient.firstName }} {{ workflowPatient.lastName }} — id
+      <code>{{ workflowPatient.id }}</code>
+    </p>
+  }
+
+  <section class="card section">
+    <h2>2. Créer ou choisir un patient</h2>
+    <p class="muted small">Après création, le patient devient le fil conducteur pour le RDV, l’admission et le traitement.</p>
+    <div class="grid-2">
+      <form class="form-grid" (ngSubmit)="savePatient()">
         <label>
-          Date & heure
-          <input type="datetime-local" name="dateRendezVous" [(ngModel)]="form.dateRendezVous" required />
+          Prénom
+          <input type="text" name="pf" [(ngModel)]="patientForm.firstName" required />
         </label>
         <label>
-          Patient
-          <input type="text" name="nomPatient" [(ngModel)]="form.nomPatient" required />
+          Nom
+          <input type="text" name="pl" [(ngModel)]="patientForm.lastName" required />
         </label>
         <label>
-          Contact
-          <input type="text" name="contact" [(ngModel)]="form.contact" required />
+          E-mail
+          <input type="email" name="pe" [(ngModel)]="patientForm.email" required />
         </label>
         <label>
-          Type
-          <input type="text" name="type" [(ngModel)]="form.type" />
-        </label>
-        <label>
-          Statut
-          <select name="statut" [(ngModel)]="form.statut">
-            <option value="EN_ATTENTE">EN_ATTENTE</option>
-            <option value="CONFIRME">CONFIRME</option>
-            <option value="ANNULE">ANNULE</option>
-          </select>
+          Téléphone (optionnel)
+          <input type="text" name="pp" [(ngModel)]="patientForm.phoneNumber" />
         </label>
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary">{{ editingId ? 'Enregistrer' : 'Créer' }}</button>
-          @if (editingId) {
-            <button type="button" class="btn btn-ghost" (click)="cancelEdit()">Annuler</button>
-          }
-          <button type="button" class="btn btn-ghost" (click)="refreshAppointments()">Rafraîchir la liste</button>
+          <button type="submit" class="btn btn-primary">Créer le patient</button>
+          <button type="button" class="btn btn-ghost" (click)="refreshPatients()">Rafraîchir la liste</button>
         </div>
       </form>
-    </div>
-
-    <div class="card">
-      <h2>Mes rendez-vous</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Id</th>
-              <th>Date</th>
-              <th>Patient</th>
-              <th>Statut</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (a of appointments; track a.id) {
-              <tr [class.selected]="selected?.id === a.id" (click)="selectRow(a)">
-                <td>{{ a.id }}</td>
-                <td>{{ a.dateRendezVous }}</td>
-                <td>{{ a.nomPatient }}</td>
-                <td>{{ a.statut }}</td>
-                <td class="row-actions">
-                  <button type="button" class="btn btn-sm" (click)="edit(a); $event.stopPropagation()">Éditer</button>
-                  <button type="button" class="btn btn-sm btn-danger" (click)="delete(a); $event.stopPropagation()">Suppr.</button>
-                </td>
-              </tr>
-            } @empty {
+      <div>
+        <h3>Patients existants</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colspan="5" class="muted">Aucun rendez-vous (ou service indisponible — voir notifications).</td>
+                <th>Id</th>
+                <th>Nom</th>
+                <th>E-mail</th>
+                <th></th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (p of patients; track p.id) {
+                <tr>
+                  <td>{{ p.id }}</td>
+                  <td>{{ p.firstName }} {{ p.lastName }}</td>
+                  <td>{{ p.email }}</td>
+                  <td>
+                    <button type="button" class="btn btn-sm" (click)="usePatient(p)">Utiliser</button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="muted">Aucun patient (créez-en un à gauche).</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="card collab">
-    <h2>Collaboration sur le rendez-vous sélectionné</h2>
+  <section class="card section" [class.section--muted]="!workflowPatient">
+    <h2>3. Rendez-vous pour le patient actif</h2>
+    @if (!workflowPatient) {
+      <p class="muted">Créez ou sélectionnez un patient à l’étape 2 pour préremplir le formulaire RDV.</p>
+    }
+    <div class="grid">
+      <div>
+        <h3>{{ editingId ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }}</h3>
+        <form class="form-grid" (ngSubmit)="saveAppointment()">
+          <label>
+            Date & heure
+            <input type="datetime-local" name="dateRendezVous" [(ngModel)]="form.dateRendezVous" required />
+          </label>
+          <label>
+            Nom affiché patient
+            <input type="text" name="nomPatient" [(ngModel)]="form.nomPatient" required />
+          </label>
+          <label>
+            Contact
+            <input type="text" name="contact" [(ngModel)]="form.contact" required />
+          </label>
+          <label>
+            Type
+            <input type="text" name="type" [(ngModel)]="form.type" />
+          </label>
+          <label>
+            Statut
+            <select name="statut" [(ngModel)]="form.statut">
+              <option value="EN_ATTENTE">EN_ATTENTE</option>
+              <option value="CONFIRME">CONFIRME</option>
+              <option value="ANNULE">ANNULE</option>
+            </select>
+          </label>
+          @if (workflowPatient?.id) {
+            <p class="muted small">Réf. patient envoyée au backend : <code>patientId={{ workflowPatient!.id }}</code></p>
+          }
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="!workflowPatient && editingId == null">
+              {{ editingId ? 'Enregistrer' : 'Créer' }}
+            </button>
+            @if (editingId) {
+              <button type="button" class="btn btn-ghost" (click)="cancelEdit()">Annuler</button>
+            }
+            <button type="button" class="btn btn-ghost" (click)="refreshAppointments()">Rafraîchir la liste</button>
+          </div>
+        </form>
+      </div>
+      <div>
+        <h3>Mes rendez-vous</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Id</th>
+                <th>Patient id</th>
+                <th>Date</th>
+                <th>Patient</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of appointments; track a.id) {
+                <tr [class.selected]="selected?.id === a.id" (click)="selectRow(a)">
+                  <td>{{ a.id }}</td>
+                  <td>{{ a.patientId ?? '—' }}</td>
+                  <td>{{ a.dateRendezVous }}</td>
+                  <td>{{ a.nomPatient }}</td>
+                  <td>{{ a.statut }}</td>
+                  <td class="row-actions">
+                    <button type="button" class="btn btn-sm" (click)="edit(a); $event.stopPropagation()">Éditer</button>
+                    <button type="button" class="btn btn-sm btn-danger" (click)="delete(a); $event.stopPropagation()">Suppr.</button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="muted">Aucun rendez-vous.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card collab section">
+    <h2>4. Collaboration — commentaire sur le rendez-vous sélectionné</h2>
+    <p class="muted small">
+      Étape prête :
+      <strong>{{ collaborationOk ? 'oui' : 'non' }}</strong>
+      — commentaire sur le RDV sélectionné, ou « Passer l’étape commentaire ».
+    </p>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="skipCollaboration()">Passer l’étape commentaire</button>
+
     @if (!selected) {
-      <p class="muted">Sélectionnez une ligne dans le tableau pour charger les commentaires (<code>GET …/comments?type=APPOINTMENT</code>).</p>
+      <p class="muted">Sélectionnez une ligne dans le tableau des rendez-vous.</p>
     } @else {
       <p>
-        RDV <strong>#{{ selected.id }}</strong> — référence collaboration :
-        <code>referenceType=APPOINTMENT</code>, <code>referenceId={{ selected.id }}</code>,
-        <code>medicalRecordId={{ selected.id }}</code>
+        RDV <strong>#{{ selected.id }}</strong> — <code>referenceType=APPOINTMENT</code>,
+        <code>referenceId={{ selected.id }}</code>
       </p>
 
       <div class="comment-form">
         <label>
-          Nouveau commentaire / notification d’équipe
-          <textarea rows="3" [(ngModel)]="newComment" name="newComment" placeholder="Ex. : Confirmer dialyse — patient informé."></textarea>
+          Nouveau commentaire
+          <textarea rows="3" [(ngModel)]="newComment" name="newComment" placeholder="Ex. : Synthèse post-consultation, coordination dialyse."></textarea>
         </label>
         <label>
-          IDs médecins à mentionner (optionnel, séparés par virgule)
+          IDs médecins à mentionner (optionnel)
           <input type="text" [(ngModel)]="mentionDoctorIdsInput" name="mentions" placeholder="Ex. : 1, 2" />
         </label>
-        <button type="button" class="btn btn-primary" (click)="submitComment()">Publier (Collaboration-Service)</button>
+        <button type="button" class="btn btn-primary" (click)="submitComment()">Publier</button>
       </div>
 
       <h3>Commentaires</h3>
@@ -142,7 +249,7 @@
               </p>
             }
             <div class="row-actions">
-              <button type="button" class="btn btn-sm" (click)="patchComment(c)">Modifier (PATCH)</button>
+              <button type="button" class="btn btn-sm" (click)="patchComment(c)">Modifier</button>
               <button type="button" class="btn btn-sm btn-danger" (click)="removeComment(c)">Supprimer</button>
             </div>
           </li>
@@ -151,5 +258,60 @@
         }
       </ul>
     }
+  </section>
+
+  <section class="card section">
+    <h2>5. Hospitalisation — admission</h2>
+    <form class="form-grid" (ngSubmit)="admitPatient()">
+      <label>
+        Service / département
+        <input type="text" name="hdept" [(ngModel)]="hospitalForm.departmentName" required />
+      </label>
+      <label>
+        Type (optionnel)
+        <input type="text" name="htype" [(ngModel)]="hospitalForm.departmentType" />
+      </label>
+      <label>
+        Numéro de lit
+        <input type="text" name="hbed" [(ngModel)]="hospitalForm.bedNumber" required />
+      </label>
+      <label>
+        Motif (optionnel)
+        <input type="text" name="hreason" [(ngModel)]="hospitalForm.reason" />
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Admettre le patient</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card section">
+    <h2>6. Traitement prescrit</h2>
+    <p class="muted small">Le médecin prescripteur est l’utilisateur connecté (id utilisateur → <code>doctorId</code>).</p>
+    <form class="form-grid" (ngSubmit)="saveTreatment()">
+      <label>
+        Médicament
+        <input type="text" name="tmed" [(ngModel)]="treatmentForm.medicationName" required />
+      </label>
+      <label>
+        Posologie
+        <input type="text" name="tdose" [(ngModel)]="treatmentForm.dosage" />
+      </label>
+      <label>
+        Fréquence
+        <input type="text" name="tfreq" [(ngModel)]="treatmentForm.frequency" />
+      </label>
+      <label>
+        Date début
+        <input type="date" name="tstart" [(ngModel)]="treatmentForm.startDate" />
+      </label>
+      <label>
+        Date fin (optionnel)
+        <input type="date" name="tend" [(ngModel)]="treatmentForm.endDate" />
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Créer le traitement</button>
+      </div>
+    </form>
   </section>
 </main>

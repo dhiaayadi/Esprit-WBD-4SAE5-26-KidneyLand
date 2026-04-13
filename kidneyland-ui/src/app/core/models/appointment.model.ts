@@ -5,5 +5,7 @@ export interface Appointment {
   contact: string;
   type: string;
   statut: string;
+  /** Lien optionnel vers Patient-Service */
+  patientId?: number | null;
   userId?: number | null;
 }

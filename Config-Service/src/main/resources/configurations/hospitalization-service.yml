@@ -3,8 +3,8 @@ spring:
     name: hospitalization-service
     
   datasource:
-    # IMPORTANT: kidney_mysql replace localhost for Docker
-    url: jdbc:mysql://kidney_mysql:3306/kidney_hospitalization_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+    # IMPORTANT: use Compose service name `mysql` on the Docker network
+    url: jdbc:mysql://mysql:3306/kidney_hospitalization_db?createDatabaseIfNotExist=true&serverTimezone=UTC
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -18,18 +18,12 @@ spring:
       hibernate:
         format_sql: true
 
-  rabbitmq:
-    host: kidney_rabbitmq
-    port: 5672
-    username: guest
-    password: guest
-
 server:
   port: 8083
 
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://kidney_eureka:8761/eureka/
+      defaultZone: http://kidney-eureka:8761/eureka/
   instance:
     prefer-ip-address: true

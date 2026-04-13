@@ -20,6 +20,9 @@ public class Appointment {
     private String type;
     private String statut;
 
+    /** Optional link to Patient-Service (kidney_patient_db). */
+    private Long patientId;
+
     /** Owner user id (from User-Service), set via {@code X-User-Id} through the gateway. */
     private Long userId;
 
@@ -28,13 +31,14 @@ public class Appointment {
     }
 
     // --- Constructeur avec tout (Pratique) ---
-    public Appointment(Long id, LocalDateTime dateRendezVous, String nomPatient, String contact, String type, String statut, Long userId) {
+    public Appointment(Long id, LocalDateTime dateRendezVous, String nomPatient, String contact, String type, String statut, Long patientId, Long userId) {
         this.id = id;
         this.dateRendezVous = dateRendezVous;
         this.nomPatient = nomPatient;
         this.contact = contact;
         this.type = type;
         this.statut = statut;
+        this.patientId = patientId;
         this.userId = userId;
     }
 
@@ -94,5 +98,13 @@ public class Appointment {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public Long getPatientId() {
+        return patientId;
+    }
+
+    public void setPatientId(Long patientId) {
+        this.patientId = patientId;
     }
 }

@@ -67,6 +67,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         existingAppointment.setContact(newAppointmentData.getContact());
         existingAppointment.setType(newAppointmentData.getType());
         existingAppointment.setStatut(newAppointmentData.getStatut());
+        if (newAppointmentData.getPatientId() != null) {
+            existingAppointment.setPatientId(newAppointmentData.getPatientId());
+        }
         if (newAppointmentData.getUserId() != null) {
             existingAppointment.setUserId(newAppointmentData.getUserId());
         }

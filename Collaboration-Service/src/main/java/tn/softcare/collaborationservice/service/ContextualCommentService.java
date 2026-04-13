@@ -14,6 +14,7 @@ import tn.softcare.collaborationservice.exception.ResourceNotFoundException;
 import tn.softcare.collaborationservice.mapper.ContextualCommentMapper;
 import tn.softcare.collaborationservice.repository.ContextualCommentRepository;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -68,6 +69,14 @@ public class ContextualCommentService {
         return commentRepository
                 .findByMedicalRecordIdOrderByCreatedAtAsc(medicalRecordId)
                 .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    /** Read-only list for UI demo (do not expose in production without auth). */
+    public List<ContextualCommentResponse> listAllForDemo() {
+        return commentRepository.findAll().stream()
+                .sorted(Comparator.comparing(ContextualComment::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(this::toResponse)
                 .toList();
     }

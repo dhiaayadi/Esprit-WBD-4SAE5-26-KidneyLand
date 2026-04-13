@@ -17,6 +17,11 @@ export class CollaborationApiService {
     });
   }
 
+  /** Demo: list all comments (Collaboration-Service). */
+  listAllForDemo(): Observable<ContextualComment[]> {
+    return this.http.get<ContextualComment[]>(`${this.comments}/demo/list-all`);
+  }
+
   createComment(body: CommentCreateRequest): Observable<ContextualComment> {
     return this.http.post<ContextualComment>(this.comments, body);
   }

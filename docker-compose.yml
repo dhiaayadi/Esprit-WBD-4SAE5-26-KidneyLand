@@ -15,7 +15,10 @@ services:
       start_period: 90s
     restart: unless-stopped
     networks:
-      - kidneyland-network
+      kidneyland-network:
+        aliases:
+          # Hyphenated: underscores are invalid in java.net.URI hostnames (breaks spring.config.import URLs)
+          - kidney-config
 
   mysql:
     image: mysql:8.0
@@ -37,7 +40,9 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      - kidneyland-network
+      kidneyland-network:
+        aliases:
+          - kidney-mysql
 
   # Re-applies CREATE DATABASE + GRANT for admin on every compose up (initdb.d only runs on empty volumes).
   mysql-db-bootstrap:
@@ -84,7 +89,9 @@ services:
       - SPRING_PROFILES_ACTIVE=docker
     restart: unless-stopped
     networks:
-      - kidneyland-network
+      kidneyland-network:
+        aliases:
+          - kidney-eureka
 
   gateway-service:
     build: ./Gateway-Service
@@ -279,22 +286,6 @@ services:
     networks:
       - kidneyland-network
 
-  rabbitmq:
-    image: rabbitmq:3-management
-    container_name: kidney_rabbitmq
-    restart: always
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
-    healthcheck:
-      test: rabbitmq-diagnostics -q ping
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   # Serveur Keycloak
   keycloak:
     image: quay.io/keycloak/keycloak:latest
@@ -310,96 +301,103 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      kidneyland-network:
+        aliases:
+          - kidney-keycloak
 
-   hospitalization-service:
+  hospitalization-service:
     build:
-      context: ./backend/Hospitalization-Service
+      context: ./Hospitalization-Service
       dockerfile: Dockerfile
     container_name: app_hospitalization
     ports:
-      - "8083:8083"
+      - "8093:8083"
     environment:
-      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
-      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney-config:8888"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/kidney_hospitalization_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
-      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
-      SPRING_RABBITMQ_HOST: kidney_rabbitmq
       JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney-eureka:8761/eureka/"
       EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
       EUREKA_CLIENT_FETCH_REGISTRY: "true"
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     depends_on:
-      mysql-db:
+      mysql:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
-        condition: service_healthy
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
 
-  # Microservice Treatment
   treatment-service:
     build:
-      context: ./backend/Treatment-Management-Service
+      context: ./Treatment-Management-Service
       dockerfile: Dockerfile
     container_name: app_treatment
     ports:
-      - "8086:8086"
+      - "8094:8086"
     environment:
-      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
-      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_treatment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney-config:8888"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/kidney_treatment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
-      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
-      SPRING_RABBITMQ_HOST: kidney_rabbitmq
       JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney-eureka:8761/eureka/"
       EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
       EUREKA_CLIENT_FETCH_REGISTRY: "true"
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
     depends_on:
-      mysql-db:
+      mysql:
         condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
-        condition: service_healthy
-
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
 
   patient-service:
     build:
-      context: ./backend/Patient-Service
+      context: ./Patient-Service
       dockerfile: Dockerfile
     container_name: app_patient_service
     ports:
-      
-"8082:8082"
-  environment:
-    SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888/"
-    SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-    SPRING_DATASOURCE_USERNAME: root
-    SPRING_DATASOURCE_PASSWORD: root
-    SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
-    SPRING_RABBITMQ_HOST: kidney_rabbitmq
-    JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
-    EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
-    EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
-    EUREKA_CLIENT_FETCH_REGISTRY: "true"
-    EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
-  depends_on:
-    mysql-db:
-      condition: service_healthy
-    rabbitmq:
-      condition: service_healthy
-    config-service:
-      condition: service_healthy
-    discovery-service:
-      condition: service_healthy
+      - "8092:8082"
+    environment:
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney-config:8888"
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/kidney_patient_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney-eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - kidneyland-network
 
 networks:
   kidneyland-network:

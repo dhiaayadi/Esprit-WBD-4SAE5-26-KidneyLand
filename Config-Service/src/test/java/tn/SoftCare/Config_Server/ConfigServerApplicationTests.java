@@ -1,9 +1,10 @@
-package tn.SoftCare.Config_Server;
+package tn.SoftCare.config_server;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import tn.SoftCare.Config_Service.ConfigServiceApplication;
 
-@SpringBootTest
+@SpringBootTest(classes = ConfigServiceApplication.class)
 class ConfigServerApplicationTests {
 
 	@Test

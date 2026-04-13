@@ -1,10 +1,8 @@
 package tn.SoftCare.Hospitalization.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tn.SoftCare.Hospitalization.config.RabbitMQConfig;
 import tn.SoftCare.Hospitalization.model.HospitalizationRecord;
 import tn.SoftCare.Hospitalization.repository.HospitalizationRecordRepository;
 
@@ -12,7 +10,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +17,6 @@ import java.util.UUID;
 public class HospitalizationRecordService {
 
     private final HospitalizationRecordRepository repository;
-    private final RabbitTemplate rabbitTemplate;
 
     /* =======================================================
        🏥 ADMIT PATIENT
@@ -28,7 +24,7 @@ public class HospitalizationRecordService {
     public HospitalizationRecord admitPatient(HospitalizationRecord record) {
 
         // 1. Vérifier si le patient est déjà admis
-        repository.findByPatientIdAndStatusIgnoreCase(record.getPatientId(), "Admitted")
+        repository.findFirstByPatientIdAndStatusIgnoreCaseOrderByAdmissionDateDesc(record.getPatientId(), "Admitted")
                 .ifPresent(h -> {
                     throw new RuntimeException("Patient is already admitted!");
                 });
@@ -47,12 +43,6 @@ public class HospitalizationRecordService {
         // 3. Procéder à l'admission
         record.setAdmissionDate(LocalDateTime.now());
         record.setStatus("Admitted");
-
-        try {
-            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "ADMISSION:" + record.getId());
-        } catch (Exception e) {
-            // RabbitMQ not available, continue without messaging
-        }
 
         return repository.save(record);
     }
@@ -120,12 +110,6 @@ public class HospitalizationRecordService {
                     record.getAdmissionDate().toLocalDate(),
                     record.getDischargeDate().toLocalDate());
             record.setTotalStayDays(days <= 0 ? 1 : days);
-        }
-
-        try {
-            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, "DISCHARGE:" + record.getId());
-        } catch (Exception e) {
-            // RabbitMQ not available
         }
 
         return repository.save(record);

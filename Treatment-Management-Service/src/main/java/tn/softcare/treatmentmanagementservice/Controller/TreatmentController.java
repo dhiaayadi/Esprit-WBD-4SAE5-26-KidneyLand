@@ -1,7 +1,6 @@
 package tn.softcare.treatmentmanagementservice.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -9,13 +8,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tn.softcare.treatmentmanagementservice.Entity.Treatment;
 import tn.softcare.treatmentmanagementservice.Service.TreatmentService;
-import tn.softcare.treatmentmanagementservice.config.RabbitMQConfig;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/treatments")
 public class TreatmentController {
@@ -23,21 +20,10 @@ public class TreatmentController {
     @Autowired
     private TreatmentService service;
 
-    @Autowired
-    private RabbitTemplate rabbitTemplate;
-
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Treatment treatment) {
         try {
             Treatment saved = service.createTreatment(treatment);
-            
-            try {
-                String message = "Nouveau traitement créé. Patient: " + saved.getPatientId() + " | Médicament: " + saved.getMedicationName();
-                rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, message);
-            } catch (Exception e) {
-                System.out.println("RabbitMQ not available, continuing...");
-            }
-            
             return ResponseEntity.ok(saved);
         } catch (IllegalArgumentException | IllegalStateException e) {
             Map<String, String> error = new HashMap<>();
