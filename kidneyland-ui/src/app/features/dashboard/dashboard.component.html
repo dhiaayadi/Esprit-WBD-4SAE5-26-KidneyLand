@@ -18,21 +18,14 @@
 <main class="main">
   <ol class="steps">
     <li class="done"><span>1</span> User-Service (MySQL) — connexion</li>
-    <li class="active"><span>2</span> Rendez-vous (H2) — CRUD + <code>X-User-Id</code></li>
-    <li><span>3</span> Collaboration (H2) — commentaires liés au RDV (<code>APPOINTMENT</code>)</li>
+    <li class="active"><span>2</span> Rendez-vous (MySQL <code>rendezvous_db</code>) — CRUD + <code>X-User-Id</code></li>
+    <li><span>3</span> Collaboration (MySQL <code>collaboration_db</code>) — commentaires RDV (<code>APPOINTMENT</code>)</li>
   </ol>
 
   <p class="notice">
     Toutes les requêtes passent par la Gateway (<code>http://localhost:8080</code>). L’en-tête
     <code>X-User-Id</code> est ajouté automatiquement après connexion.
   </p>
-  <p class="notice notice--warn">
-    <strong>Docker :</strong> les 3 instances Collaboration partagent un fichier H2 (volume Docker) — les commentaires
-    restent visibles après équilibrage de charge.
-    <strong>Hors Docker :</strong> si vous lancez plusieurs JVM Collaboration en local, chacune a son propre H2 mémoire :
-    utilisez une seule instance ou le même fichier H2 partagé.
-  </p>
-
   <section class="grid">
     <div class="card">
       <h2>{{ editingId ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }}</h2>

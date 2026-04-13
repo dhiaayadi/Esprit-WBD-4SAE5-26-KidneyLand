@@ -27,6 +27,8 @@ services:
       MYSQL_ROOT_PASSWORD: root
     ports:
       - "3307:3306"
+    volumes:
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
       interval: 10s
@@ -36,6 +38,23 @@ services:
     restart: unless-stopped
     networks:
       - kidneyland-network
+
+  # Re-applies CREATE DATABASE + GRANT for admin on every compose up (initdb.d only runs on empty volumes).
+  mysql-db-bootstrap:
+    image: mysql:8.0
+    container_name: mysql-db-bootstrap
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - kidneyland-network
+    volumes:
+      - ./docker/mysql/init/01-databases.sql:/bootstrap.sql:ro
+    entrypoint:
+      - bash
+      - -c
+      - mysql -h mysql -uroot -proot < /bootstrap.sql
+    restart: "no"
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
@@ -139,6 +158,10 @@ services:
     image: kidneyland/collaboration-service:latest
     container_name: collaboration-service-1
     depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
@@ -150,8 +173,9 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8085"
-    volumes:
-      - collaboration-h2-data:/data/h2
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/collaboration_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -161,6 +185,10 @@ services:
     image: kidneyland/collaboration-service:latest
     container_name: collaboration-service-2
     depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
@@ -172,8 +200,9 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8086"
-    volumes:
-      - collaboration-h2-data:/data/h2
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/collaboration_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -183,6 +212,10 @@ services:
     image: kidneyland/collaboration-service:latest
     container_name: collaboration-service-3
     depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
@@ -194,8 +227,9 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8087"
-    volumes:
-      - collaboration-h2-data:/data/h2
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/collaboration_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -205,6 +239,10 @@ services:
     image: kidneyland/rendezvous-service:latest
     container_name: rendezvous-service
     depends_on:
+      mysql:
+        condition: service_healthy
+      mysql-db-bootstrap:
+        condition: service_completed_successfully
       config-service:
         condition: service_healthy
       discovery-service:
@@ -216,6 +254,9 @@ services:
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://discovery-service:8761/eureka
       SPRING_PROFILES_ACTIVE: docker
       SERVER_PORT: "8089"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/rendezvous_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin
     restart: unless-stopped
     networks:
       - kidneyland-network
@@ -237,9 +278,6 @@ services:
     restart: unless-stopped
     networks:
       - kidneyland-network
-
-volumes:
-  collaboration-h2-data:
 
 networks:
   kidneyland-network:
