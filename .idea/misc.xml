@@ -4,14 +4,20 @@
   <component name="MavenProjectsManager">
     <option name="originalFiles">
       <list>
-        <option value="$PROJECT_DIR$/Rendezvous-Service/pom.xml" />
-        <option value="$PROJECT_DIR$/Gateway-Service/pom.xml" />
-        <option value="$PROJECT_DIR$/Discovery-Service/pom.xml" />
-        <option value="$PROJECT_DIR$/config-server/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Clinical-Monitoring-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Gateway-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Discovery-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Hospitalization-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/User-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Notification-Service/Notification-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Config-Server/Config-Server/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Treatment-Management-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Patient-Service/pom.xml" />
+        <option value="$PROJECT_DIR$/backend/Config-Server/pom.xml" />
       </list>
     </option>
   </component>
-  <component name="ProjectRootManager" version="2" languageLevel="JDK_25" default="true" project-jdk-name="openjdk-25" project-jdk-type="JavaSDK">
+  <component name="ProjectRootManager" version="2" project-jdk-name="17" project-jdk-type="JavaSDK">
     <output url="file://$PROJECT_DIR$/out" />
   </component>
 </project>

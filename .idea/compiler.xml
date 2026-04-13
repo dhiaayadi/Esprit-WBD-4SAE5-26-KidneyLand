@@ -8,6 +8,7 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="Gateway-Service" />
+<<<<<<< HEAD
         <module name="config-server" />
         <module name="Rendezvous-Service" />
         <module name="Discovery-Service" />
@@ -20,6 +21,59 @@
       <module name="Gateway-Service" options="-parameters" />
       <module name="Rendezvous-Service" options="-parameters" />
       <module name="config-server" options="-parameters" />
+=======
+        <module name="Discovery-Service" />
+        <module name="config-service" />
+        <module name="clinical-insight-service" />
+      </profile>
+      <profile name="Annotation profile for Hospitalization" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+        </processorPath>
+        <module name="Hospitalization" />
+        <module name="Clinical-Monitoring" />
+      </profile>
+      <profile name="Annotation profile for Config-Server" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/unknown/lombok-unknown.jar" />
+        </processorPath>
+        <module name="Notification-Service" />
+      </profile>
+      <profile name="Annotation profile for Treatment-Management-Service" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar" />
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.34/lombok-1.18.34.jar" />
+        </processorPath>
+        <module name="Treatment-Management-Service" />
+      </profile>
+    </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="Config-Server" target="17" />
+      <module name="User" target="21" />
+    </bytecodeTargetLevel>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="Clinical-Monitoring" options="-parameters" />
+      <module name="Config-Server" options="-parameters" />
+      <module name="Discovery-Service" options="-parameters" />
+      <module name="Gateway-Service" options="-parameters" />
+      <module name="Hospitalization" options="-parameters" />
+      <module name="Notification-Service" options="-parameters" />
+      <module name="Treatment-Management-Service" options="-parameters" />
+      <module name="User" options="-parameters" />
+      <module name="clinical-insight-service" options="-parameters" />
+      <module name="config-service" options="-parameters" />
+>>>>>>> integ-treatment-patient
     </option>
   </component>
 </project>

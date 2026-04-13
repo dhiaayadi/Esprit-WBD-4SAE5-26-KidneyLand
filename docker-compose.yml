@@ -279,6 +279,128 @@ services:
     networks:
       - kidneyland-network
 
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: kidney_rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Serveur Keycloak
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: kidney_keycloak
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+    ports:
+      - "8180:8080"
+    command: start-dev
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+   hospitalization-service:
+    build:
+      context: ./backend/Hospitalization-Service
+      dockerfile: Dockerfile
+    container_name: app_hospitalization
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
+      SPRING_RABBITMQ_HOST: kidney_rabbitmq
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+
+  # Microservice Treatment
+  treatment-service:
+    build:
+      context: ./backend/Treatment-Management-Service
+      dockerfile: Dockerfile
+    container_name: app_treatment
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888"
+      SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_treatment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
+      SPRING_RABBITMQ_HOST: kidney_rabbitmq
+      JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+      EUREKA_CLIENT_FETCH_REGISTRY: "true"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      config-service:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+
+
+  patient-service:
+    build:
+      context: ./backend/Patient-Service
+      dockerfile: Dockerfile
+    container_name: app_patient_service
+    ports:
+      
+"8082:8082"
+  environment:
+    SPRING_CONFIG_IMPORT: "optional:configserver:http://kidney_config:8888/"
+    SPRING_DATASOURCE_URL: jdbc:mysql://kidney_mysql:3306/kidney_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    SPRING_DATASOURCE_USERNAME: root
+    SPRING_DATASOURCE_PASSWORD: root
+    SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
+    SPRING_RABBITMQ_HOST: kidney_rabbitmq
+    JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF8"
+    EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://kidney_eureka:8761/eureka/"
+    EUREKA_CLIENT_REGISTER_WITH_EUREKA: "true"
+    EUREKA_CLIENT_FETCH_REGISTRY: "true"
+    EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+  depends_on:
+    mysql-db:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+    config-service:
+      condition: service_healthy
+    discovery-service:
+      condition: service_healthy
+
 networks:
   kidneyland-network:
     driver: bridge

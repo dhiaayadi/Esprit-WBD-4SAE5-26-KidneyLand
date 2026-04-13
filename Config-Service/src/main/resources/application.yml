@@ -1,0 +1,20 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # On lit les fichiers dans le dossier "configurations" du projet
+          search-locations: classpath:/configurations
+
+eureka:
+  client:
+    # Le Config Server n'a pas besoin de s'enregistrer sur Eureka
+    register-with-eureka: false
+    fetch-registry: false
