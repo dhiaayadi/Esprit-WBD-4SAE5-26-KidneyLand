@@ -1,0 +1,5 @@
+# Profil docker — surcharges typiques (le reste vient de gateway-service.yml)
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:http://discovery-service:8761/eureka}

@@ -12,11 +12,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Ensures CORS (including OPTIONS preflight) works for browsers hitting the Gateway
- * (e.g. Angular on http://localhost:4200 → http://localhost:8080).
- * <p>
- * Property-based {@code spring.cloud.gateway.globalcors.*} often fails to bind from
- * {@code .properties} for map keys like {@code [/**]}, so this filter is the reliable fix.
+ * CORS pour le SPA Angular (ex. {@code http://localhost:4200} → Gateway {@code :8080}),
+ * y compris en-têtes {@code Authorization}, {@code Content-Type}.
  */
 @Configuration
 public class GatewayCorsConfig {
@@ -29,11 +26,16 @@ public class GatewayCorsConfig {
     public CorsWebFilter gatewayCorsWebFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(false);
+        // Origine explicite du front KidneyLand + autres ports localhost pour le dev
+        config.addAllowedOrigin("http://localhost:4200");
         config.addAllowedOriginPattern("http://localhost:*");
         config.addAllowedOriginPattern("http://127.0.0.1:*");
         config.addAllowedHeader(CorsConfiguration.ALL);
+        config.addAllowedHeader("Authorization");
+        config.addAllowedHeader("Content-Type");
         config.setAllowedMethods(METHODS);
         config.addExposedHeader("X-User-Id");
+        config.addExposedHeader("Authorization");
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

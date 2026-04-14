@@ -4,16 +4,4 @@ spring:
   cloud:
     config:
       uri: http://localhost:8888
-    gateway:
-      routes:
-        # Route pour votre Patient Service (SoftCare)
-        - id: patient-service-route
-          uri: lb://PATIENT-SERVICE  # Assurez-vous que c'est le nom exact dans Eureka
-          predicates:
-            - Path=/api/patients/**
-
-        # Optionnel : Route pour Hospitalization si nécessaire
-        - id: hospitalization-service-route
-          uri: lb://HOSPITALIZATION-SERVICE
-          predicates:
-            - Path=/api/hospitalizations/**
+      fail-fast: false

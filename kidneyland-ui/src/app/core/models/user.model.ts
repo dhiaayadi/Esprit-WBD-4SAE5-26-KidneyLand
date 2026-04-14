@@ -3,6 +3,8 @@ export interface User {
   username: string;
   email: string;
   role: string;
+  accessToken?: string;
+  tokenType?: string;
 }
 
 export interface LoginRequest {

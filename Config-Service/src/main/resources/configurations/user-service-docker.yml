@@ -1,0 +1,18 @@
+# Profil docker — Keycloak sur le réseau kidneyland-network
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://kidney-keycloak:8080/realms/kidney_realm}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://kidney-keycloak:8080/realms/kidney_realm/protocol/openid-connect/certs}
+
+kidney:
+  keycloak:
+    admin:
+      server-url: ${KIDNEY_KEYCLOAK_ADMIN_SERVER_URL:http://kidney-keycloak:8080}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:http://discovery-service:8761/eureka}

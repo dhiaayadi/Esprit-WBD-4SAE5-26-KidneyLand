@@ -44,6 +44,7 @@ export class AuthService {
     return this.http.post<User>(`${this.api}/users/login`, body).pipe(
       tap({
         next: (u) => {
+          console.log('Login Response User:', u);
           this.setSession(u);
           this.toast.success(`Bienvenue, ${u.username} !`);
           void this.router.navigate(['/dashboard']);

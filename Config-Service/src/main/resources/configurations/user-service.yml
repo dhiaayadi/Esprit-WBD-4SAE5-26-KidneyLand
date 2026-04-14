@@ -1,0 +1,39 @@
+# User-Service — JWT resource server + Keycloak Admin sync (kidney_*)
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/kidney_realm}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/kidney_realm/protocol/openid-connect/certs}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+# Keycloak Admin API (confidential client in kidney_realm, service account + manage-users)
+kidney:
+  keycloak:
+    admin:
+      enabled: ${KIDNEY_KEYCLOAK_ADMIN_ENABLED:true}
+      server-url: ${KIDNEY_KEYCLOAK_ADMIN_SERVER_URL:http://localhost:8180}
+      realm: ${KIDNEY_KEYCLOAK_ADMIN_REALM:kidney_realm}
+      client-id: ${KIDNEY_KEYCLOAK_ADMIN_CLIENT_ID:gateway}
+      client-secret: ${KIDNEY_KEYCLOAK_ADMIN_CLIENT_SECRET:secret}
+      default-realm-role: ${KIDNEY_KEYCLOAK_DEFAULT_REALM_ROLE:USER}
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
